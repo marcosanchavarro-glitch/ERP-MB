@@ -1,5 +1,22 @@
 # HALO Data Grid — UX/UI 2.0.1
 
+## Corrección posterior: filas y columnas sencillas
+
+El usuario pidió simplificar el prototipo con una presentación de base de datos similar a Notion y extenderla a las tablas de personas, especialmente asistencia. Esta corrección sustituye la presentación en tarjetas móviles descrita en el cierre original conservado abajo. No incorpora vistas guardadas, edición libre ni otras funciones avanzadas.
+
+- Grilla plana, líneas verticales y horizontales discretas, filas compactas, encabezados visibles y nombre fijo. Se quitan avatares y barras decorativas de Personas; documento, teléfono, estado y porcentaje tienen sus propias columnas.
+- La misma tabla permanece en móvil, con desplazamiento horizontal contenido y una indicación visible. No se duplican registros en tarjetas ni se ocultan sus columnas.
+- Presentación compartida en Personas; matriz e integrantes de Células; asistencia mensual; matriz histórica de célula e historial de persona; carga de asistencia de Oficina; integrantes y carga de Mi Célula, incluida la entrada semanal aislada; asistencia de Nuevos en integración.
+- La asistencia mensual comienza con Persona y las fechas reales. Célula, resumen, contacto y acción conservan columnas separadas. Se muestran nombres de estado, manteniendo la diferencia entre ausente, pendiente, cancelada y no correspondía.
+- `src/ui/data-grid/table.js` comparte el contenedor y los encabezados nativos de las tablas de dominio, con el mismo estilo de HaloDataGrid. Los formularios conservan sus radios, atributos, validación, confirmaciones y manejadores existentes; no se convierten en una grilla de edición libre.
+- El menú de Personas se mantiene alineado durante el desplazamiento si su control sigue visible, y se cierra cuando sale del contenedor. No se agregan temporizadores ni restauraciones artificiales de scroll.
+
+Validación de esta corrección: **25 pruebas específicas aprobadas**, cero fallidas/omitidas; ocho suites de navegador aprobadas: Data Grid, Personas, Células, vista mensual, Reuniones, líderes, Recepción/asistencia semanal y Nuevos. Se comprueban filtros, contexto, foco/teclado, carga/corrección/cierre, conflictos, sesión/red, permisos y anchos 320–1440 px, incluidos claro/oscuro/automático en los recorridos correspondientes. La suite general de 288 pruebas corresponde a la entrega original; no se declara repetida para esta corrección de presentación. Dos pruebas nuevas verifican alineación de fechas, estados y ausencia de duplicación móvil. Las capturas sintéticas de la grilla mensual están en `test-results/simple-tables-monthly-{light,dark,system}-{320,1440}.png`; las de Personas, en `test-results/data-grid/after-*.png`.
+
+Sin dependencias, endpoints ni migraciones nuevas; sin cambios de negocio o autorización. Respaldo previo de la revisión `bfa2a2b`: 59 tablas/24 migraciones, cifrado AES-256-GCM, generación 104,2 s; restauración aislada verificada en 3,4 s con hashes, autenticación y permisos conservados. La publicación utiliza el mismo servicio Free; no cambia credenciales.
+
+## Cierre original de la fundación
+
 Entrega del 11/12/2026. Alcance: fundación y prototipo en Personas. El pedido posterior «cuando termines publica la version» autoriza publicar esta subetapa; no habilita 2.0.2–2.0.4.
 
 ## Inventario y reutilización

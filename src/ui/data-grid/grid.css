@@ -10,9 +10,54 @@
 .halo-grid-table.people-table .halo-grid-actions{padding:4px;position:relative;overflow:visible}.halo-grid-row-menu{position:relative}.halo-grid-row-menu summary{display:grid;place-items:center;min-width:36px;min-height:40px;cursor:pointer;border-radius:7px;color:var(--color-text-secondary);list-style:none}.halo-grid-row-menu summary::-webkit-details-marker{display:none}.halo-grid-row-menu summary:hover{background:var(--color-surface-subtle)}.halo-grid-row-menu[open]{z-index:8}.halo-grid-row-menu>div{position:fixed;z-index:30;min-width:190px;padding:5px;border:1px solid var(--color-border);border-radius:10px;background:var(--color-surface);box-shadow:0 8px 24px #00000012}.halo-grid-row-menu a{display:block;padding:12px;border-radius:7px;min-height:44px;font-size:12px;white-space:nowrap}.halo-grid-row-menu a:hover,.halo-grid-row-menu a:focus{background:var(--color-primary-soft)}
 .halo-grid-footer.people-pagination{padding:14px 18px;margin:0;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center;font-size:12px;color:var(--color-text-secondary);border-top:1px solid var(--color-border)}.halo-grid-footer>div{display:flex;gap:8px}.halo-grid-footer .button{min-height:40px;padding:8px 12px;font-size:12px;margin:0}.halo-grid-empty{padding:44px 20px;text-align:center}.halo-grid-empty h2{font-size:18px}.halo-grid-empty p{font-size:13px;color:var(--color-text-secondary)}.halo-grid-loader{position:absolute;inset:42px 0 auto;z-index:5;padding:16px;background:var(--color-surface);min-height:280px;pointer-events:none}.halo-grid-loader[hidden]{display:none}.halo-data-grid[aria-busy=true] .halo-grid-viewport{visibility:hidden;min-height:280px}.halo-data-grid[aria-busy=true] .halo-grid-pagination{opacity:.5}
 @media(hover:hover) and (min-width:701px){.halo-grid-row-menu:not([open]) summary{opacity:0}.halo-grid-table tr:hover .halo-grid-row-menu summary,.halo-grid-table tr:focus-within .halo-grid-row-menu summary{opacity:1}}
-@media(max-width:700px){.halo-grid-shell .halo-grid-toolbar{gap:8px;padding:12px}.halo-grid-view{flex-basis:100%}.halo-grid-shell .people-search{flex-basis:100%;max-width:none}.halo-grid-shell .sort-control{flex:1}.halo-grid-filters{padding:0 12px}.halo-grid-filters .filter-control{flex:1 1 120px}.halo-grid-filters .filter-control select{width:100%}.halo-grid-viewport{max-height:70vh}.halo-grid-table.people-table{display:block;width:100%;min-width:0;table-layout:auto}.halo-grid-table colgroup{display:none}.halo-grid-table.people-table thead{display:block!important;position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.halo-grid-table.people-table tbody{display:grid;gap:10px;padding:10px}.halo-grid-table.people-table tbody tr{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 10px;padding:16px 12px;border:1px solid var(--color-border);border-radius:11px;background:var(--color-surface)}.halo-grid-table.people-table td{display:block;min-width:0;padding:0!important;border:0!important;background:transparent!important;height:auto!important}.halo-grid-table.people-table td.halo-grid-primary{position:static;z-index:auto;grid-column:1/-1;padding-right:35px!important}.halo-grid-table.people-table td.halo-grid-secondary{display:none}.halo-grid-table.people-table td:not(.halo-grid-primary):not(.halo-grid-actions)::before{content:attr(data-label);display:block;font-size:10px;color:var(--color-text-secondary);margin-bottom:5px}.halo-grid-table.people-table td.halo-grid-actions{position:absolute;z-index:3;top:10px;right:8px}.halo-grid-row-menu summary{opacity:1}.halo-grid-person a{font-size:14px}.halo-grid-progress{max-width:100%}.halo-grid-footer.people-pagination{padding:12px}.halo-grid-footer>span{flex-basis:100%}.halo-grid-footer>div{width:100%;justify-content:space-between}.halo-grid-status{padding:10px 14px}.halo-grid-boolean{font-size:12px}}
+@media(max-width:700px){.halo-grid-shell .halo-grid-toolbar{gap:8px;padding:12px}.halo-grid-view{flex-basis:100%}.halo-grid-shell .people-search{flex-basis:100%;max-width:none}.halo-grid-shell .sort-control{flex:1}.halo-grid-filters{padding:0 12px}.halo-grid-filters .filter-control{flex:1 1 120px}.halo-grid-filters .filter-control select{width:100%}.halo-grid-viewport{max-height:70vh}.halo-grid-footer.people-pagination{padding:12px}.halo-grid-footer>span{flex-basis:100%}.halo-grid-footer>div{width:100%;justify-content:space-between}.halo-grid-status{padding:10px 14px}.halo-grid-boolean{font-size:12px}}
 @media(prefers-reduced-motion:no-preference){.halo-grid-tag,.halo-grid-row-menu summary{transition:background .12s ease,color .12s ease}}
 @media(forced-colors:active){.halo-grid-avatar,.halo-grid-tag{border:1px solid CanvasText}.halo-grid-table td:focus-visible{outline-color:Highlight}}
 
 .halo-grid-status.sr-only{padding:0;border:0}
 @supports(backdrop-filter:blur(8px)){.halo-grid-row-menu>div{background:color-mix(in srgb,var(--color-surface) 94%,transparent);backdrop-filter:blur(10px)}}
+
+/* Shared, simple row/column presentation. Mobile retains the same table. */
+.halo-grid-shell{border-radius:4px;box-shadow:none}
+.halo-grid-shell .halo-grid-toolbar{padding:8px 12px;gap:8px}
+.halo-grid-shell .people-search{border-radius:3px;background:transparent;min-height:36px}
+.halo-grid-view{padding-right:8px;min-height:36px}.halo-grid-view>.icon{display:none}
+.halo-grid-shell .sort-control select,.halo-grid-shell [data-people-action=direction]{border-radius:3px;min-height:36px}
+.halo-table-scroll{position:relative;max-width:100%;min-width:0;overflow:auto;max-height:70vh;border:1px solid var(--color-border);border-radius:2px;overscroll-behavior-inline:contain;scrollbar-width:thin;margin:12px 0}
+.halo-grid-viewport.halo-table-scroll{margin:0;border:0;border-radius:0;max-height:66vh}
+.halo-table-scroll:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.halo-table-scroll .halo-record-table{display:table!important;width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;text-align:left;font-size:13px;background:var(--color-surface);margin:0}
+.halo-table-scroll .halo-record-table thead{display:table-header-group!important;position:static;width:auto;height:auto;clip:auto;clip-path:none;overflow:visible;white-space:normal}
+.halo-table-scroll .halo-record-table tbody{display:table-row-group;padding:0}
+.halo-table-scroll .halo-record-table tr{display:table-row;position:static;margin:0;padding:0;border:0;border-radius:0;background:none}
+.halo-table-scroll .halo-record-table :is(th,td){display:table-cell;position:static;min-width:0;width:auto;height:auto;padding:6px 10px!important;border:0!important;border-right:1px solid var(--color-border)!important;border-bottom:1px solid var(--color-border)!important;border-radius:0;vertical-align:middle;overflow-wrap:anywhere;white-space:normal;background:var(--color-surface)!important;color:var(--color-text-primary);font-size:13px;line-height:1.5;text-align:left}
+.halo-table-scroll .halo-record-table thead th{position:sticky;top:0;z-index:3;font-weight:500;color:var(--color-text-secondary);background:var(--color-surface-subtle)!important}
+.halo-table-scroll .halo-record-table :is(th,td):first-child{position:sticky;left:0;z-index:2;width:220px;min-width:180px;font-weight:500}
+.halo-table-scroll .halo-record-table thead th:first-child{z-index:4}
+.halo-table-scroll .halo-record-table :is(th,td):last-child{border-right:0!important}
+.halo-table-scroll .halo-record-table tbody tr:last-child> :is(th,td){border-bottom:0!important}
+.halo-table-scroll .halo-record-table tbody tr:hover> :is(th,td){background:var(--color-surface-hover)!important}
+.halo-table-scroll .halo-record-table td::before{display:none!important;content:none!important}
+.halo-table-scroll .halo-record-table :is(a,.person-link){font-size:13px;color:var(--color-text-primary);font-weight:500;text-decoration:none;line-height:1.5}
+.halo-table-scroll .halo-record-table a:hover{text-decoration:underline}
+.halo-table-scroll .halo-record-table small{display:block;font-size:11px;color:var(--color-text-secondary);font-weight:400}
+.halo-table-scroll .halo-record-table .button{font-size:12px;padding:6px 9px;min-height:36px;border-radius:3px;margin:0}
+.halo-table-scroll .halo-record-table .cell-actions{margin:0;gap:6px}
+.halo-record-table .halo-grid-header,.halo-record-table th button{min-height:24px!important}.halo-record-table th .icon{width:14px;height:14px}
+.halo-record-table .halo-grid-progress{display:inline;font-size:13px;color:var(--color-text-primary)}
+.halo-record-table .halo-grid-tag{padding:1px 6px;border-radius:3px;font-size:12px}.halo-record-table .halo-grid-tag i{display:none}
+.halo-record-table .halo-grid-actions{width:52px!important;padding:2px 4px!important;overflow:visible}
+.halo-record-table .halo-grid-row-menu summary{min-width:36px;min-height:36px;opacity:1!important}
+.halo-record-table .attendance-state{gap:5px;font-size:12px}.halo-record-table .state-description{position:static!important;width:auto!important;height:auto!important;clip-path:none!important;overflow:visible!important;font-size:12px}
+.halo-record-table .attendance-state>span:first-child{display:none}
+.halo-record-table .matrix-mobile-label{display:none}
+.halo-record-table :is(.attendance-person,.leader-attendee){display:table-row;padding:0;border:0}
+.halo-record-table fieldset{display:flex;gap:8px;border:0;padding:0;margin:0;min-width:0}
+.halo-record-table fieldset label{display:flex;align-items:center;gap:6px;min-height:36px;padding:0 6px!important;border:0!important;border-radius:3px;white-space:nowrap;cursor:pointer}
+.halo-record-table fieldset label:has(input:checked){background:var(--color-primary-soft)}
+.halo-record-table details summary{cursor:pointer;min-height:32px;font-size:12px}.halo-record-table details input{font:inherit;width:100%;box-sizing:border-box;min-height:36px;background:var(--color-surface);color:var(--color-text-primary);border:1px solid var(--color-control-border);padding:6px}
+@media(max-width:700px){.halo-table-scroll .halo-record-table :is(th,td):first-child{width:170px;min-width:170px}.halo-grid-shell .halo-grid-toolbar{padding:8px}.halo-grid-filters{padding:0 8px}.halo-grid-footer.people-pagination{padding:10px}.halo-table-scroll .halo-record-table :is(th,td){padding:6px 10px!important}}
+
+.halo-table-scroll .halo-record-table .leader-member{display:inline;border:0;padding:0;margin:0}
+
+.halo-table-hint{display:none}@media(max-width:700px){.halo-table-hint{display:block;font-size:11px;color:var(--color-text-secondary);padding:8px 10px;margin:0}}

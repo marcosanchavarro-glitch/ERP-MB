@@ -6,7 +6,7 @@ import {openPersonContext,updatePersonAttendanceContext} from '../people/context
 import {attendanceNav,attendanceRows,monthlyFilters,monthlySummary,monthLabel} from './monthly-views.js';
 export function mountMonthlyAttendance(root,route){let active=true,serial=0,data;const abort=new AbortController(),query=new URLSearchParams(route.query||'');const on=(type,fn)=>root.addEventListener(type,fn,{signal:abort.signal});
  const emptyData={month:query.get('month')||'',cells:[]};
- root.innerHTML=`${pageTitle('OFICINA MANANTIAL','Vista mensual','Personas, asistencia y contacto en un mismo lugar.')}${attendanceNav()}<div class="attendance-monthly"><div data-attendance-filters-host>${monthlyFilters(query,emptyData)}</div><p role="alert" data-attendance-error></p><div data-attendance-summary></div><p class="attendance-legend">✓ Presente · ✕ Ausente · ○ Pendiente · ◷ Próxima · — Cancelada / no correspondía. Pendiente y cancelada no generan ausencias.</p><div data-attendance-results></div><div data-attendance-pages></div><div class="work-charts" data-attendance-distribution></div><details class="attendance-analysis" data-attendance-charts><summary>Ver tendencias y comparaciones</summary><div data-attendance-analysis></div></details></div>`;
+ root.innerHTML=`${pageTitle('OFICINA MANANTIAL','Vista mensual','Personas, asistencia y contacto en un mismo lugar.')}${attendanceNav()}<div class="attendance-monthly"><div data-attendance-filters-host>${monthlyFilters(query,emptyData)}</div><p role="alert" data-attendance-error></p><div data-attendance-summary></div><p class="attendance-legend">Cada columna es una fecha de reunión. Pendiente, próxima y cancelada no generan ausencias. Un guion indica que no correspondía reunión.</p><div data-attendance-results></div><div data-attendance-pages></div><div class="work-charts" data-attendance-distribution></div><details class="attendance-analysis" data-attendance-charts><summary>Ver tendencias y comparaciones</summary><div data-attendance-analysis></div></details></div>`;
  function updateFilters(d){
   const host=root.querySelector('[data-attendance-filters-host]'),open=host.querySelector('details')?.open;
   const focus=[...host.querySelectorAll('input,select,button')].indexOf(document.activeElement);
@@ -15,11 +15,9 @@ export function mountMonthlyAttendance(root,route){let active=true,serial=0,data
   if(focus>=0)host.querySelectorAll('input,select,button')[focus]?.focus({preventScroll:true});
  }
  function loadingRows(results){
-  const desktop=results.querySelector('.attendance-desktop'),mobile=results.querySelector('.attendance-mobile');
-  if(desktop&&mobile){
-   const width=desktop.scrollWidth;desktop.innerHTML=skeleton('table',{headers:['Persona','Célula','Asistencia','Contacto']});desktop.firstElementChild.style.minWidth=width+'px';
-   mobile.innerHTML=skeleton('list');
-  }else results.innerHTML=skeleton(matchMedia('(max-width:760px)').matches?'list':'table',{headers:['Persona','Célula','Asistencia','Contacto']});
+  const scroll=results.querySelector('.halo-table-scroll');
+  if(scroll){const width=scroll.scrollWidth;scroll.innerHTML=skeleton('table',{headers:['Persona','Célula','Asistencia','Contacto']});scroll.firstElementChild.style.minWidth=width+'px';}
+  else results.innerHTML=skeleton('table',{headers:['Persona','Célula','Asistencia','Contacto']});
  }
  function updateRows(html){
   const host=root.querySelector('[data-attendance-results]'),template=document.createElement('template');template.innerHTML=html;
