@@ -13,7 +13,7 @@ export function scopedWhere(scope,values) {
  if(scope?.all)return 'TRUE';
  values.push(scope?.ids || []);return `id=ANY($${values.length}::uuid[])`;
 }
-export async function listPeople(client,query={},scope={all:true}) {
+export async function peopleFilter(client,query={},scope={all:true}) {
  const values=[];const bind=value=>{values.push(value);return `$${values.length}`;};
  const where=[scopedWhere(scope,values)];
  const q=normalizeText(query.q).slice(0,150);
@@ -42,6 +42,10 @@ export async function listPeople(client,query={},scope={all:true}) {
  if(query.completeness==='complete')where.push(`(${complete})`);
  if(query.completeness==='incomplete')where.push(`NOT (${complete})`);
  const filter=` WHERE ${where.join(' AND ')}`;
+ return {values,filter,bind};
+}
+export async function listPeople(client,query={},scope={all:true}) {
+ const {values,filter,bind}=await peopleFilter(client,query,scope);
  const total=Number((await client.query(`SELECT count(*) AS n FROM people${filter}`,values)).rows[0].n);
  const pageSize=Math.min(50,Math.max(1,Number.parseInt(query.pageSize)||20)),pages=Math.max(1,Math.ceil(total/pageSize));
  const page=Math.min(pages,Math.max(1,Number.parseInt(query.page)||1));

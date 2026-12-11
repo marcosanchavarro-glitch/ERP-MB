@@ -1,4 +1,26 @@
-# ERP Eclesiástico — Administración 0.5 + Oficina Manantial 1.6
+# HALO — ERP eclesiástico
+
+[Entrega autorizada del 11/12/2026: alcance, respaldo, migraciones y verificaciones](docs/ENTREGA-2026-12-11.md). Los estados de la revisión del 04/12 conservada abajo son históricos.
+
+## Estado de recuperación · 4 de diciembre de 2026
+
+La demo publicada está en [erp-mb-demo.onrender.com](https://erp-mb-demo.onrender.com/). Su commit es `b739fb5`; Render Free, despliegue manual. La revisión de esta etapa no autoriza commit, push ni despliegue.
+
+| Estado | Alcance comprobado |
+| --- | --- |
+| Implementado y publicado | Oficina y sus módulos, HALO visual 1–4, Territorio 1.0–1.5, Organización Eclesiástica 1.0–1.2, Inicio 2.0 y UX/UI 1.0–1.1. |
+| Exclusivamente local | UX/UI 1.2, estabilización, respaldos/restauración 02.1, exportaciones 02.2 y monitoreo/seguridad operativa 02.3; pruebas y documentación. |
+| Pendiente de desarrollo | Organización Eclesiástica 1.3: turnos de servicio y asistencia departamental. Los participantes previstos de una actividad no equivalen a asistencia. |
+| Base publicada / local | Publicada: 21 migraciones. Local: 23, incluyendo `022_administrative_exports.sql` y `023_operational_monitoring.sql`. Ambas requieren publicación autorizada. |
+| Limitaciones | El incidente histórico de arranque 503/HTTP/2 requiere seguimiento; una muestra satisfactoria no demuestra su resolución. La demo gratuita no acredita preparación para producción. |
+
+[Informe de recuperación, pruebas y plan de entrega/recuperación](docs/RECUPERACION-2026-12-ETAPA-01.md). Los informes anteriores se conservan como evidencia de su fecha; sus estados de publicación no sustituyen esta revisión. Las instrucciones de instalación siguientes no deben ejecutarse como actualización indiscriminada de la demo.
+
+[Protección de datos · Etapa 02.1](docs/PROTECCION-DATOS-ETAPA-02.1.md): respaldo cifrado de la base publicada y restauración aislada comprobados. Automatización preparada, todavía sin activar; copia independiente y custodia adicional de claves pendientes. No acredita preparación productiva ni cumplimiento sostenido de RPO/RTO.
+
+[Exportación y portabilidad · Etapa 02.2](docs/PROTECCION-DATOS-ETAPA-02.2.md): 19 conjuntos administrativos, Excel/CSV/PDF, filtros, columnas, resumen y auditoría. Requiere autorización de exportación adicional a la consulta; contacto y ubicación necesitan autorización específica. Implementado y validado localmente, sin publicación.
+
+[Monitoreo y seguridad operativa · Etapa 02.3](docs/PROTECCION-DATOS-ETAPA-02.3.md): salud con compatibilidad de esquema, correlación HTTP/PostgreSQL/frontend, métricas acotadas, alertas locales y Estado del sistema con permiso técnico. Supervisión del respaldo existente comprobada; tareas periódicas, notificaciones externas y transporte de evidencia a Render sin activar. Incidente 503/HTTP/2 abierto.
 
 [Sistema visual global: Claro, Oscuro y Sistema](docs/TEMAS-VISUALES.md). Tokens semánticos, preferencia local y base para futuras variantes por área.
 
@@ -16,7 +38,7 @@ Monolito modular Node.js y JavaScript ES, con PostgreSQL como única base de eje
 
 [Reuniones y Asistencia 1.3: uso, modelo y decisiones](docs/REUNIONES-ASISTENCIA.md). Control semanal, carga transaccional, historial por célula, matriz y Ficha 360°.
 
-[Ajuste operativo: alta rápida, selección múltiple y preparación CSV](docs/AJUSTE-OFICINA-CSV.md). El importador CSV completo sigue pendiente.
+[Ajuste operativo: alta rápida, selección múltiple y preparación CSV](docs/AJUSTE-OFICINA-CSV.md). El importador posterior está implementado y publicado; este documento conserva el alcance histórico de la preparación inicial.
 
 [Entrega y decisiones de Células 1.2](docs/CELULAS.md). Para una instalación existente: detener la aplicación, ejecutar `npm run db:migrate`, `npm run db:grant-local` y volver a iniciar. La cuenta administrativa existente mantiene su contraseña y recibe los permisos nuevos.
 
@@ -53,7 +75,7 @@ Los adaptadores `server/access.mjs` y `server/people-store.mjs` conservan compat
 
 ## PostgreSQL y conservación de datos
 
-Migraciones activas: `server/db/migrations/001_people.sql`, `002_identity_audit.sql`, `003_cells.sql`, `004_office_workflow.sql` `005_meetings_attendance.sql` `006_leader_portal.sql` `007_followup.sql` y `008_identity_admin.sql`. Crean Personas, eventos funcionales, usuarios, roles, permisos, asociaciones con alcance, sesiones, auditoría y registro de conversiones. `schema_migrations` controla versiones y rechaza cambios a migraciones ya aplicadas.
+Migraciones activas: 23 archivos de `server/db/migrations/`, hasta `023_operational_monitoring.sql`. `schema_migrations` controla versiones/checksums; el rol web recibe solo lectura de esa metadata para readiness. El informe histórico conserva la comparación de las primeras 21 con la base publicada; 022 y 023 están aplicadas solo localmente.
 
 Persona mantiene UUID, campos, documento normalizado único, fechas, versión, completitud y espacios reservados para foto/georreferenciación futura. Usuario es otra entidad: credenciales separadas y relación opcional única con Persona. No hay relaciones ficticias con Células.
 
@@ -81,7 +103,7 @@ Logs JSON con niveles info/warn/error/security y request ID, sin cuerpos, SQL, c
 
 Filtros, búsqueda, orden y paginación se ejecutan en SQL (máximo 50 filas); índices B-tree y GIN trigram responden a consultas existentes. La prueba de 20.000 registros verifica búsqueda, filtro, página 300 e índice después de VACUUM/ANALYZE de la carga masiva. En producción mantener autovacuum y observar planes reales; esta prueba no representa carga concurrente ni un SLA.
 
-Backups propuestos: diarios, PITR/WAL, retención 30 diarios/12 mensuales, copia cifrada independiente y restauración mensual verificada. `db:backup` prepara un dump lógico sin datos de sesiones. Requiere clientes oficiales PostgreSQL; **no se ejecutó un ensayo pg_dump/pg_restore** en este equipo. El detalle y objetivos RPO/RTO tentativos están en Operación.
+Respaldos: `db:backup` genera un dump lógico cifrado, sin datos de sesiones. El 04/12/2026 se comprobó una restauración aislada de las 59 tablas publicadas, relaciones, auditoría, autenticación y permisos. Retención preparada: siete diarias y cuatro semanales; automatización y copia independiente todavía pendientes. RPO de 24 horas y RTO de 2 horas son objetivos sin garantía operativa. Procedimientos, evidencia y bloqueos en [Protección de datos](docs/PROTECCION-DATOS-ETAPA-02.1.md).
 
 ## Dependencias y comprobaciones
 

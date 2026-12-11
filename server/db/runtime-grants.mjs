@@ -35,6 +35,7 @@ export async function grantRuntime(pool,role){
  GRANT INSERT ON audit_events TO ${role};
  GRANT SELECT,INSERT,UPDATE ON users TO ${role};
  GRANT SELECT ON roles,permissions,role_permissions,identity_audit TO ${role};
+ GRANT SELECT ON schema_migrations TO ${role};
  GRANT SELECT,INSERT,DELETE ON user_roles,user_permissions TO ${role};
  GRANT SELECT,INSERT,UPDATE,DELETE ON sessions TO ${role};
  GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role};`);

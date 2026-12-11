@@ -50,3 +50,5 @@ export function createImportService(pool,{secret=randomBytes(48).toString('hex')
  }
  return {parse,preview,confirm,history,report};
 }
+
+export function canImportMatrix(user){try{access({user});return true;}catch{return false;}}

@@ -1,3 +1,4 @@
+import {peopleOptions} from '../people/options.mjs';
 import {Router} from 'express';
 import {csrfGuard} from '../identity/http.mjs';
 import {evangelismAccess,evangelismCapabilities,canEvangelism} from './evangelism-policy.mjs';
@@ -28,9 +29,7 @@ export function evangelismRouter(pool,{provider}){
   res.json({capabilities,units,responsibles,organizers:moduleCatalog.map(a=>a.name),canLinkParticipants:(people.all||people.ids.length>0)&&(capabilities.crear||capabilities.editar),today:installationToday(),mapBase});
  });
  r.get('/people',async(req,res)=>{
-  evangelismAccess(req.user);const caps=evangelismCapabilities(req.user);if(!caps.crear&&!caps.editar)throw new DomainError(403,'Esta herramienta no está disponible.');const scope=requirePermission(req.user,'personas.ver');shape(req.query,['q']);if(typeof req.query.q!=='string'||req.query.q.length>100)throw new DomainError(422,'Revisá el nombre de búsqueda.');
-  const q=normalizeText(req.query.q);if(q.length<2){res.json({items:[]});return;}
-  const items=(await pool.query(`SELECT id,names,"lastNames" FROM people WHERE ($1 OR id=ANY($2::uuid[])) AND "sortName" LIKE $3 ESCAPE '\\' ORDER BY "sortName",id LIMIT 20`,[scope.all,scope.ids,'%'+q.replace(/[\\%_]/g,'\\$&')+'%'])).rows;res.json({items});
+  evangelismAccess(req.user);const caps=evangelismCapabilities(req.user);if(!caps.crear&&!caps.editar)throw new DomainError(403,'Esta herramienta no está disponible.');const scope=requirePermission(req.user,'personas.ver');res.json(await peopleOptions(pool,scope,req.query));
  });
  r.get('/outings',async(req,res)=>res.json(await listOutings(pool,req.query,req.user)));
  r.get('/routes',async(req,res)=>res.json(await listOutings(pool,req.query,req.user,{routes:true})));

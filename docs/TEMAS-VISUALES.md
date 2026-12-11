@@ -5,7 +5,7 @@ Identidad blanca y azul, sin variantes por área. Se conservaron layouts, compon
 - `src/theme-tokens.css`: paleta semántica clara/oscura, superficies, interacción, texto, bordes, foco, overlays y estados success/warning/danger/info. `--accent`, `--muted` y `--line` son alias de compatibilidad; los colores nuevos se definen aquí. El acento de la identidad pública antigua ya no se inyecta sobre la paleta global.
 - `src/theme-components.css`: controles nativos, selección, foco, hover/disabled y selector compartido. Las hojas de cada módulo mantienen su distribución y consumen tokens.
 - `src/theme-init.js`: script externo del mismo origen, síncrono en el head antes de CSS, compatible con la CSP existente. Aplica la preferencia antes del primer render; no usa inversión, estilos inline ni solicitudes de configuración.
-- `src/theme-control.js`: control Claro/Oscuro/Sistema en cabecera, login y portal del líder. Selección nativa accesible, foco visible, cierre por Escape y clic exterior.
+- `src/theme-control.js`: control Claro/Oscuro/Sistema en la cabecera y el portal del líder, después de iniciar sesión. El ingreso conserva la apariencia guardada o del sistema y no ofrece selector. Selección nativa accesible, foco visible, cierre por Escape y clic exterior.
 
 ## Preferencia y extensión
 

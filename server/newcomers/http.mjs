@@ -5,6 +5,7 @@ import {createCoffeeService} from './coffee.mjs';
 import {createIntegrationAttendance} from './attendance.mjs';
 export function newcomersRouter(pool){
  const r=Router(),s=createNewcomersService(pool),c=createCoffeeService(pool),a=createIntegrationAttendance(pool),ctx=req=>({user:req.user,requestId:req.requestId});
+ r.get('/reception',async(req,res)=>res.json(await s.reception(req.query,ctx(req))));
  r.get('/',async(req,res)=>res.json(await s.list(req.query,ctx(req))));
  r.post('/',csrfGuard,async(req,res)=>res.status(201).json(await s.save(req.body,ctx(req))));
  r.get('/coffees',async(req,res)=>res.json(await c.list(req.query,ctx(req))));

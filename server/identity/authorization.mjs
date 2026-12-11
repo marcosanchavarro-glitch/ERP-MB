@@ -4,7 +4,7 @@ export async function principal(pool,id) {
  const user=(await pool.query('SELECT id,username,active FROM users WHERE id=$1',[id])).rows[0];
  if(!user?.active)return null;
  const grants=(await pool.query(`SELECT rp.permission,ur.scope_type,ur.scope_id::text,'PROFILE' AS source,r.name AS source_name FROM user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=$1 UNION ALL SELECT permission,scope_type,scope_id,'EXPLICIT' AS source,NULL AS source_name FROM user_permissions WHERE user_id=$1`,[id])).rows;
- const leaderPortal=grants.some(g=>g.permission==='lider.portal'&&g.scope_type==='global');
+ const leaderPortal=grants.some(g=>['lider.portal','lider.asistencia'].includes(g.permission)&&g.scope_type==='global');
  return {...user,grants,leaderCellIds:leaderPortal?await leaderCellIds(pool,id):[]};
 }
 export function scopeFor(user,permission) {

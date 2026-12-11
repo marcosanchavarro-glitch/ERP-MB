@@ -14,17 +14,17 @@ try {
  const [entry]=await Promise.all([page.waitForResponse(r=>r.url()===s.base+'/'&&r.request().isNavigationRequest()),page.getByRole('link',{name:'Abrir HALO',exact:true}).click()]);
  // Loopback HTTP can omit Fetch Metadata; the exact header matrix is tested in security.test.mjs.
  assert.equal(entry.status(),200);
- await page.locator('#login-form').waitFor();
+ await page.locator('#login-form').waitFor();assert.equal(await page.locator('.login-page .theme-picker').count(),0);
  for(const width of [1440,820,390,320]){await page.setViewportSize({width,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`test-results/login-${width}.png`});}
  await login({...user,password:'contraseña-incorrecta'});await page.getByText('Usuario o contraseña incorrectos.',{exact:true}).waitFor();
- await login(user);await page.locator('.people-table').waitFor();
+ await login(user);await page.locator('.people-table').waitFor();assert.ok(await page.locator('.topbar .theme-picker').isVisible());
  assert.equal(await page.evaluate(()=>localStorage.length),0);assert.ok(!(await page.evaluate(()=>document.cookie)).includes('sid'));
  await page.getByRole('link',{name:'Nueva persona',exact:true}).click();await page.getByLabel('Nombres',{exact:false}).fill('Borrador Demo');await page.getByLabel('Apellidos',{exact:false}).fill('Recuperado');
- await revokeUserSessions(f.pool,user.id);await page.getByRole('button',{name:'Guardar persona',exact:true}).click();await page.locator('#login-form').waitFor();
+ await revokeUserSessions(f.pool,user.id);await page.getByRole('button',{name:'Guardar persona',exact:true}).click();await page.locator('#login-form').waitFor();assert.equal(await page.locator('.login-page .theme-picker').count(),0);
  assert.equal(await page.locator('#app').isVisible(),false);
  await login(user);assert.equal(await page.getByLabel('Nombres',{exact:false}).inputValue(),'Borrador Demo');
  await page.getByRole('button',{name:'Guardar persona',exact:true}).click();await page.getByRole('heading',{name:'Borrador Demo Recuperado',exact:true}).waitFor();
- await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();await page.locator('#login-form').waitFor();
+ await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();await page.locator('#login-form').waitFor();assert.equal(await page.locator('.login-page .theme-picker').count(),0);
  assert.equal(await page.locator('.profile-body').count(),0);
  await login(denied);await page.getByText('Esta sección no está disponible.',{exact:true}).waitFor();
  assert.equal(await page.locator('.people-table').count(),0);assert.deepEqual(errors,[]);

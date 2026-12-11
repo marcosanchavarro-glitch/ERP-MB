@@ -14,3 +14,5 @@
 
 .brand-mark img{width:100%;height:100%;object-fit:contain}.login-logo{max-width:160px;max-height:72px;object-fit:contain}.demo-label{font-weight:700;color:var(--accent)}
 .brand-mark:has(img),.login-logo{background:var(--halo-paper,#F8F5EE)}
+
+.home-refresh{min-width:44px;min-height:44px}.home-refresh:disabled .icon{animation:home-refresh-spin 1s linear infinite}@keyframes home-refresh-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.home-refresh:disabled .icon{animation:none}}

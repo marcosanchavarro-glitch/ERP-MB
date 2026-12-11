@@ -1,0 +1,12 @@
+import {readdir,readFile} from 'node:fs/promises';
+import {resolve} from 'node:path';
+import {migrationChecksum,matchesMigration} from '../db/migration-checksum.mjs';
+export async function migrationManifest(){const directory=resolve(import.meta.dirname,'../db/migrations'),expected=new Map();for(const name of (await readdir(directory)).filter(n=>n.endsWith('.sql')).sort())expected.set(name,migrationChecksum(await readFile(resolve(directory,name),'utf8')));return expected;}
+export function createHealth(pool,expected,{now=Date.now,cacheMs=15000,timeoutMs=3000,metrics}={}){
+ let cached=null,checked=0,pending=null,draining=false,migrationChecked=0,migrations={status:'unknown',expected:expected.size,applied:null};
+ async function check(){if(draining)return {status:'unavailable',database:'unknown',migrations};if(cached&&now()-checked<cacheMs)return cached;
+  if(!pending){const job=(async()=>{try{await pool.query({text:'SELECT 1',query_timeout:2000});}catch{return {status:'unavailable',database:'unavailable',migrations:{...migrations,status:'unknown'}};}try{if(!migrationChecked||now()-migrationChecked>=60000){const rows=(await pool.query({text:'SELECT name,checksum FROM schema_migrations ORDER BY name',query_timeout:2000})).rows;const matching=rows.length===expected.size&&rows.every(r=>expected.has(r.name)&&matchesMigration(r.name,r.checksum,expected.get(r.name)));migrations={status:matching?'compatible':'incompatible',expected:expected.size,applied:rows.length};migrationChecked=now();}return {status:migrations.status==='compatible'?'ok':'unavailable',database:'ok',migrations};}catch{return {status:'unavailable',database:'ok',migrations:{...migrations,status:'unknown'}};}})();pending=job;job.finally(()=>{if(pending===job)pending=null;});}
+  let timer;const result=await Promise.race([pending,new Promise(resolve=>{timer=setTimeout(()=>resolve({status:'unavailable',database:'timeout',migrations:{...migrations,status:'unknown'}}),timeoutMs);})]);clearTimeout(timer);cached=result;checked=now();metrics?.alerts.evaluate('DATABASE_UNAVAILABLE',result.database!=='ok',{severity:'critical',afterMs:60000});metrics?.alerts.evaluate('MIGRATIONS_INCOMPATIBLE',result.migrations.status==='incompatible',{severity:'critical'});metrics?.alerts.evaluate('MIGRATIONS_UNKNOWN',result.database==='ok'&&result.migrations.status==='unknown',{severity:'critical'});return result;
+ }
+ return {check,drain:()=>{draining=true;},state:()=>cached};
+}

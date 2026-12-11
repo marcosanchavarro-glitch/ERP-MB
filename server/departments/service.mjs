@@ -1,3 +1,4 @@
+import {personOptionQuery} from '../people/options.mjs';
 import {createHash} from 'node:crypto';
 import {transaction} from '../db/pool.mjs';
 import {appendAudit} from '../audit/repository.mjs';
@@ -32,10 +33,10 @@ export async function departmentTeam(pool,id,user,query={}){
  const edit=scopeFor(user,'personas.editar'),read=scopeFor(user,'personas.ver');return {items:items.map(p=>({...p,notes:explicitDepartment(user,id,true)||teamCaps(user,id).canManage&&(edit.all||edit.ids.includes(p.personId))?p.notes:null,canOpenPerson:read.all||read.ids.includes(p.personId),canManage:explicitDepartment(user,id,true)||teamCaps(user,id).canManage&&(edit.all||edit.ids.includes(p.personId))})),total,pages,page,canHistory:history.all||history.ids.length>0,...teamCaps(user,id)};
 }
 export async function departmentCandidates(pool,id,user,query={},external=false){
- await activeDepartment(pool,id,user,external);shape(query,['q']);const q=text(query.q||'',100)||'',scope=external?scopeFor(user,'personas.ver'):departmentPeople(user,id),edit=scopeFor(user,'personas.editar'),institutional=external&&!explicitDepartment(user,id,true);
- if(external&&(!scope.all&&!scope.ids.length))fail('Esta búsqueda no está disponible.',403);if(external&&q.trim().length<2)return {items:[]};
+ await activeDepartment(pool,id,user,external);const {page,tokens}=personOptionQuery(query);const q=text(query.q||'',100)||'',scope=external?scopeFor(user,'personas.ver'):departmentPeople(user,id),edit=scopeFor(user,'personas.editar'),institutional=external&&!explicitDepartment(user,id,true);
+ if(external&&(!scope.all&&!scope.ids.length))fail('Esta búsqueda no está disponible.',403);
  const like='%'+normalizeText(q).replace(/[\\%_]/g,'\\$&')+'%';
- return {items:(await pool.query(`SELECT p.id,p.names,p."lastNames" FROM people p WHERE ($1 OR p.id=ANY($2::uuid[])) AND ($3::boolean OR EXISTS(SELECT 1 FROM organizational_assignments a WHERE a.person_id=p.id AND a.unit_id=$4 AND a.end_date IS NULL)) AND (NOT $5 OR $6 OR p.id=ANY($7::uuid[])) AND p."sortName" LIKE $8 ESCAPE '\\' ORDER BY p."sortName",p.id LIMIT 30`,[scope.all,scope.ids,external,id,institutional,edit.all,edit.ids,like])).rows};
+ const items=(await pool.query(`SELECT p.id,p.names,p."lastNames" FROM people p WHERE ($1 OR p.id=ANY($2::uuid[])) AND ($3::boolean OR EXISTS(SELECT 1 FROM organizational_assignments a WHERE a.person_id=p.id AND a.unit_id=$4 AND a.end_date IS NULL)) AND (NOT $5 OR $6 OR p.id=ANY($7::uuid[])) AND p."sortName" LIKE ALL($8::text[]) ORDER BY p."sortName",p.id LIMIT 21 OFFSET $9`,[scope.all,scope.ids,external,id,institutional,edit.all,edit.ids,tokens,(page-1)*20])).rows;return {items:items.slice(0,20),page,hasMore:items.length>20};
 }
 export async function manageDepartmentTeam(pool,id,user,input,assignmentId=null,end=false){
  await activeDepartment(pool,id,user,true);

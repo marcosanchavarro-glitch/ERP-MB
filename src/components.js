@@ -1,3 +1,4 @@
+import {exportActionMarkup} from './exports/links.js';
 import {haloBackdrop,haloOrbit,haloPortalGraphic} from './ui/halo.js';
 import {themeControl} from './theme-control.js';
 import {officeNavigationGroups,sectionDescriptions} from './navigation-presentation.js';
@@ -17,7 +18,7 @@ export function topbar(route, user = null) {
  return `<div class="context"><button type="button" class="icon-button" data-action="toggle-nav" aria-label="Alternar navegación">${icon('panel')}</button><strong>${escape(route?.area.name || 'Sección no encontrada')}</strong>${route && route.section!==route.area?`<span class="separator">/</span><strong>${escape(route.section.name)}</strong>`:''}</div><div class="topbar-tools">${themeControl()}<div class="user" title="${escape(user?.username || 'Sin sesión')}"><span class="user-avatar">${escape(user?.username?.slice(0,2).toUpperCase() || '—')}</span><span class="session-label">${escape(user?.username || 'Sin sesión')}</span></div>${user?`<button type="button" class="session-logout" data-action="logout" aria-label="Cerrar sesión" title="Cerrar sesión">${icon('door')}<span>Cerrar sesión</span></button>`:''}</div>`;
 
 }
-export const pageTitle = (eyebrow,title,description) => `<div class="page-title halo-heading">${haloBackdrop()}<div class="halo-heading-content"><div class="eyebrow">${escape(eyebrow)}</div><h1>${escape(title)}</h1>${description?`<p>${escape(description)}</p>`:''}</div></div>`;
+export const pageTitle = (eyebrow,title,description,exportDataset) => `<div class="page-title halo-heading">${haloBackdrop()}<div class="halo-heading-content"><div class="eyebrow">${escape(eyebrow)}</div><h1>${escape(title)}</h1>${description?`<p>${escape(description)}</p>`:''}${exportActionMarkup(exportDataset)}</div></div>`;
 const displayText=(value,fallback='')=>typeof value==='string'&&value.trim()&&!['undefined','null','NaN','[object Object]'].includes(value.trim())?value.trim():fallback;
 export function home(modules = navigation, user = null) {
  const name=displayText(user?.username);

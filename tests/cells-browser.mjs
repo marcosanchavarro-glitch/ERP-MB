@@ -1,3 +1,4 @@
+import {choosePerson} from './person-selector-browser-helper.mjs';
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
 import {fixture,testServer,account} from './helpers.mjs';
@@ -16,7 +17,7 @@ const overflow=async label=>assert.ok(await page.evaluate(()=>document.documentE
 async function goto(path){await page.goto(s.base+'/#'+path);}
 async function pick(host,query,label){await host.locator('input[type=search]').fill(query);await host.getByRole('button',{name:label,exact:true}).click();}
 async function add(name,role='MEMBER'){
- await page.getByRole('button',{name:'Agregar integrantes',exact:true}).click();await page.locator('[data-bulk-search]').fill(name);await page.getByRole('checkbox',{name:'Seleccionar '+name+' Demo Células',exact:true}).check();await page.getByRole('button',{name:'Agregar seleccionadas',exact:true}).click();await page.locator('#cell-operation').waitFor({state:'hidden'});await page.getByRole('link',{name:name+' Demo Células',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Agregar integrantes',exact:true}).click();await choosePerson(page,'Personas para incorporar',name,name+' Demo Células');await page.getByRole('button',{name:'Agregar seleccionadas',exact:true}).click();await page.locator('#cell-operation').waitFor({state:'hidden'});await page.getByRole('link',{name:name+' Demo Células',exact:true}).waitFor();
  if(role!=='MEMBER'){const row=page.locator('tr').filter({has:page.getByRole('link',{name:name+' Demo Células',exact:true})});await row.getByRole('button',{name:'Cambiar jerarquía',exact:true}).click();await page.locator('#cell-movement [name=role]').selectOption(role);await page.getByRole('button',{name:'Confirmar cambio de jerarquía',exact:true}).click();await page.locator('#cell-operation').waitFor({state:'hidden'});}
 }
 try{

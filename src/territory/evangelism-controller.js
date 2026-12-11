@@ -1,3 +1,4 @@
+import {mountPersonSelector} from '../ui/person-selector.js';
 import {escape as e} from '../components.js';
 import {skeleton,holdLayout} from '../ui/skeleton.js';
 import {territoryRequest} from './organization.js';
@@ -13,7 +14,7 @@ window.addEventListener('beforeunload',event=>{if(dirty||busy){event.preventDefa
 export function mountEvangelism(root){
  unmountEvangelism();const abort=new AbortController();let active=true,meta,selected=null,dialog=null,canvas=null,mapMounted=false,listData=null,statsData=null,routesData=[],editingRoute=false,drawing=false,points=[],undo=[],edgeMarkers=[],sequence=0,searchSequence=0,pendingFocus=null,detailSequence=0,routesSequence=0;const invalidPoints=new Set();
  const state={view:'summary',preset:'month',from:'',to:'',responsibleId:'',zone:'',sector:'',status:'',page:1,compare:true,canRead:false};
- const api=async(path,options={})=>{try{return await territoryRequest('/evangelism'+path,{...options,signal:abort.signal});}catch(error){if(active&&error.status===403&&(!options.method||options.method==='GET')){sequence++;detailSequence++;routesSequence++;dirty=false;editingRoute=false;selected=null;routesData=[];points=[];pendingFocus=null;invalidPoints.clear();dialog?.remove();dialog=null;clearEdges();unmountTerritory();canvas=null;mapMounted=false;root.innerHTML='<h1>Evangelismo</h1><p role="alert">Esta consulta ya no está disponible. Volvé a cargar la sección para actualizar las herramientas.</p><button type="button" class="button" data-ev-retry>Reintentar</button>';}throw error;}};
+ const api=async(path,options={})=>{try{return await territoryRequest('/evangelism'+path,{...options,signal:options.signal||abort.signal});}catch(error){if(active&&error.status===403&&(!options.method||options.method==='GET')){sequence++;detailSequence++;routesSequence++;dirty=false;editingRoute=false;selected=null;routesData=[];points=[];pendingFocus=null;invalidPoints.clear();dialog?.remove();dialog=null;clearEdges();unmountTerritory();canvas=null;mapMounted=false;root.innerHTML='<h1>Evangelismo</h1><p role="alert">Esta consulta ya no está disponible. Volvé a cargar la sección para actualizar las herramientas.</p><button type="button" class="button" data-ev-retry>Reintentar</button>';}throw error;}};
  const on=(kind,handler)=>root.addEventListener(kind,handler,{signal:abort.signal});
  const message=text=>{const host=root.querySelector('[data-ev-message]');if(host)host.textContent=text;};
  function clearDetail(){detailSequence++;selected=null;const host=root.querySelector('[data-ev-detail]');if(host){host.hidden=true;host.replaceChildren();}drawRoutes();}
@@ -75,18 +76,13 @@ export function mountEvangelism(root){
   const close=()=>{if(!canLeaveEvangelism())return;dirty=false;target.close();};
   target.addEventListener('close',()=>{target.remove();if(dialog===target)dialog=null;},{once:true});target.addEventListener('cancel',event=>{if(!canLeaveEvangelism())event.preventDefault();else dirty=false;});
   target.querySelector('[data-ev-close-form]').onclick=close;form.addEventListener('input',()=>{dirty=true;});
-  form.addEventListener('input',async event=>{
-   if(!event.target.matches('[data-ev-person-search]'))return;const current=++searchSequence,q=event.target.value.trim(),host=form.querySelector('[data-ev-person-results]');host.replaceChildren();if(q.length<2)return;
-   try{const data=await api('/people?'+new URLSearchParams({q}));if(!active||!target.open||current!==searchSequence)return;host.innerHTML=data.items.map(p=>`<button type="button" class="button secondary" data-ev-add-person="${e(p.id)}">${e(p.names+' '+p.lastNames)}</button>`).join('')||'<p>No se encontraron fichas para esta consulta.</p>';host.people=data.items;}catch(error){if(target.open)host.textContent=error.message;}
-  });
-  form.addEventListener('click',event=>{
-   const add=event.target.closest('[data-ev-add-person]'),remove=event.target.closest('[data-ev-remove-person]');if(add){const p=form.querySelector('[data-ev-person-results]').people?.find(p=>p.id===add.dataset.evAddPerson);if(p){participants.set(p.id,p);dirty=true;}}if(remove){participants.delete(remove.dataset.evRemovePerson);dirty=true;}if(add||remove)form.querySelector('[data-ev-participants]').innerHTML=[...participants.values()].map(participantItem).join('');
-  });
+  const personPicker=meta.canLinkParticipants?mountPersonSelector(form.querySelector('[data-ev-person-selector]'),{label:'Participantes vinculados',name:'linkedParticipants',multiple:true,value:[...participants.values()],search:({q,page,signal})=>api('/people?'+new URLSearchParams({q,page}),{signal}),onChange:values=>{participants.clear();for(const p of values)participants.set(p.id,p);dirty=true;}}):null;
+  target.addEventListener('close',()=>personPicker?.destroy(),{once:true});
   form.onsubmit=async event=>{
    event.preventDefault();if(busy)return;const values=Object.fromEntries(outingFields.map(k=>[k,form.elements[k].value]));values.participantCount=values.participantCount===''?null:Number(values.participantCount);const {errors}=validateOuting(values),host=form.querySelector('[data-ev-form-message]');if(Object.keys(errors).length){host.textContent=Object.values(errors).join(' ');return;}
-   busy=true;const button=form.querySelector('[type=submit]');button.disabled=true;host.textContent='Guardando…';
+   busy=true;personPicker?.setDisabled(true);const button=form.querySelector('[type=submit]');button.disabled=true;host.textContent='Guardando…';
    try{const body={outing:values,...(a?{version:a.version}:{})};if(meta.canLinkParticipants)body.participantIds=[...participants.keys()];const saved=await api('/outings'+(a?'/'+a.id:''),{method:a?'PUT':'POST',body:JSON.stringify(body)});if(!active)return;dirty=false;busy=false;target.close();await refresh();await openDetail(saved.id);message('Salida guardada.');}
-   catch(error){if(target.open)host.textContent=error.message;}finally{busy=false;if(button.isConnected)button.disabled=false;}
+   catch(error){if(target.open)host.textContent=error.message;}finally{busy=false;personPicker?.setDisabled(false);if(button.isConnected)button.disabled=false;}
   };
  }
  on('submit',event=>{if(!event.target.matches('[data-ev-filters]'))return;event.preventDefault();if(editingRoute&&dirty&&!canLeaveEvangelism())return;if(editingRoute)discardRoute();const form=event.target;for(const k of ['preset','from','to','responsibleId','zone','sector','status'])state[k]=form.elements[k].value;state.compare=form.elements.compare.checked;state.page=1;clearDetail();refresh();});

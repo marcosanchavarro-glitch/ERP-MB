@@ -19,16 +19,16 @@ export function officeQuery(q,kind){
 function intersect(a,b){if(a.all)return b;if(b.all)return a;return {all:false,ids:a.ids.filter(id=>b.ids.includes(id))};}
 // Cursor batches keep raw records on the server, in a consistent read-only snapshot.
 // Only the requested page and aggregate counts leave this service.
-async function scan(pool,sql,values,visit){const db=await pool.connect();try{
+async function scan(pool,sql,values,visit,guard=false){const db=await pool.connect();try{
  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
- await db.query('DECLARE office_rows NO SCROLL CURSOR FOR '+sql,values);
- while(true){const {rows}=await db.query('FETCH FORWARD 200 FROM office_rows');if(!rows.length)break;for(const row of rows)visit(row);}
+ if(guard)await db.query("SET LOCAL statement_timeout='15s'");const started=Date.now();let scanned=0;await db.query('DECLARE office_rows NO SCROLL CURSOR FOR '+sql,values);
+ while(true){const {rows}=await db.query('FETCH FORWARD 200 FROM office_rows');if(!rows.length)break;scanned+=rows.length;if(guard&&(scanned>50000||Date.now()-started>15000))throw new DomainError(422,'Acotá los filtros para preparar la exportación.');for(const row of rows)visit(row);}
  await db.query('COMMIT');
  }catch(e){await db.query('ROLLBACK');throw e;}finally{db.release();}}
 const matchesProblem=(item,filter)=>filter==='all'||filter==='complete'&&item.completeness.complete||filter==='incomplete'&&!item.completeness.complete||filter==='review'&&item.problems.some(p=>p.severity!=='recommended')||filter==='duplicates'&&item.problems.some(p=>p.code.startsWith('duplicate_'))||item.problems.some(p=>p.code===filter);
 export function createOfficeService(pool,{timezone=installationTimezone(),now=()=>new Date()}={}){
  validTimezone(timezone);
- async function list(kind,query,user){
+ async function list(kind,query,user,exportLimit=null){
   const q=officeQuery(query,kind),isCell=kind==='cells',birthday=kind==='birthdays';
   const scope=intersect(requirePermission(user,isCell?'celulas.calidad':birthday?'personas.cumpleanos':'personas.calidad'),requirePermission(user,isCell?'celulas.ver':'personas.ver'));
   const cellScope=scopeFor(user,'celulas.ver'),canAdmin=scopeFor(user,'admin.usuarios.ver').all;
@@ -54,7 +54,7 @@ export function createOfficeService(pool,{timezone=installationTimezone(),now=()
    FROM counted p${where} ORDER BY p."sortName",p.id`;
   }
   let total=0,missingBirthDate=0;const summary={total:0,complete:0,incomplete:0,review:0,duplicates:0,average:0,problems:{}},items=[],choices=new Map();
-  const offset=(q.page-1)*20,limit=q.page*20;let sum=0;
+  const pageSize=exportLimit===0?0:exportLimit===5001?5001:20,offset=(q.page-1)*pageSize,limit=q.page*pageSize;let sum=0;
   await scan(pool,sql,values,p=>{
    if(isCell){if(choices.size<500)choices.set(p.id,p.displayCode);}else for(const c of p.cells)if(choices.size<500)choices.set(c.id,c.displayCode);
    if(birthday){const b=birthdayInfo(p.birthDate,today);if(!b){missingBirthDate++;return;}
@@ -70,11 +70,11 @@ export function createOfficeService(pool,{timezone=installationTimezone(),now=()
    if(quality.problems.some(p=>p.code.startsWith('duplicate_')))summary.duplicates++;
    for(const problem of quality.problems)summary.problems[problem.code]=(summary.problems[problem.code]||0)+1;
    if(q.completeness==='complete'&&!quality.completeness.complete||q.completeness==='incomplete'&&quality.completeness.complete||!matchesProblem(quality,q.problem))return;
-   total++;if(total<=offset||items.length>=20)return;
+   total++;if(total<=offset||items.length>=pageSize)return;
    items.push({id:p.id,...(isCell?{displayCode:p.displayCode}:{names:p.names,lastNames:p.lastNames,cells:p.cells}),status:p.status,...quality});
-  });
+  },exportLimit!==null);
   summary.average=summary.total?Math.round(sum/summary.total):null;
   return {items:birthday?items.slice(offset):items,total,page:q.page,pages:Math.max(1,Math.ceil(total/20)),pageSize:20,today,timezone,range,...(birthday?{missingBirthDate}:{summary,problemLabels}),cells:[...choices].map(([id,displayCode])=>({id,displayCode})).sort((a,b)=>a.displayCode.localeCompare(b.displayCode))};
  }
- return {dashboard:createDashboardService(pool,{timezone,now}),birthdays:(q,u)=>list('birthdays',q,u),people:(q,u)=>list('people',q,u),cells:(q,u)=>list('cells',q,u)};
+ return {exportRows:(kind,q,user,{countOnly=false}={})=>list(kind,q,user,countOnly?0:5001),dashboard:createDashboardService(pool,{timezone,now}),birthdays:(q,u)=>list('birthdays',q,u),people:(q,u)=>list('people',q,u),cells:(q,u)=>list('cells',q,u)};
 }

@@ -21,7 +21,7 @@ try {
   if(await page.locator('#login-form').isVisible()){await page.getByLabel('Usuario',{exact:true}).fill(user.username);await page.getByLabel('Contraseña',{exact:true}).fill(user.password);await page.getByRole('button',{name:'Iniciar sesión',exact:true}).click();}
   await page.locator('.shell').waitFor();
   await page.locator('h1').waitFor();
-  const available=(await (await page.request.get(base+'/api/auth/session')).json()).user.access.paths;const portals=await page.locator('.halo-portal').evaluateAll(a=>a.map(e=>e.getAttribute('href').slice(1)));assert.ok(portals.length>0);assert.equal(new Set(portals).size,portals.length);for(const path of portals)assert.ok(available.some(p=>p.path===path));
+  await page.locator('[data-home-results][aria-busy=true]').waitFor({state:'detached'});const available=(await (await page.request.get(base+'/api/auth/session')).json()).user.access.paths;const links=await page.locator('[data-home-results] .home-links').first().locator('a').evaluateAll(a=>a.map(e=>e.getAttribute('href').slice(1).split('?')[0]));assert.ok(links.length>0);assert.equal(new Set(links).size,links.length);for(const path of links)assert.ok(available.some(p=>path===p.path||path.startsWith(p.path+'/')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${name}: horizontal overflow`);
   await page.screenshot({path:`test-results/${name}.png`,fullPage:true});
   if(width<=760){

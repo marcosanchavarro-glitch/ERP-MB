@@ -1,4 +1,5 @@
 import {departmentScope} from '../departments/policy.mjs';
+import {peopleOptions} from './options.mjs';
 import {Router} from 'express';
 import {DomainError} from '../core/errors.mjs';
 import {requirePermission,assertPerson,capabilities,scopeFor} from '../identity/authorization.mjs';
@@ -11,6 +12,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function peopleRouter(people,pool) {
  const router=Router();
  router.use((req,res,next)=>{req.readScope=requirePermission(req.user,'personas.ver');next();});
+ router.get('/options',async(req,res)=>res.json(await peopleOptions(pool,req.readScope,req.query)));
  router.param('id',(req,res,next,id)=>{if(!uuid.test(id))throw new DomainError(400,'El identificador de persona no es válido.');assertPerson(req.readScope,id);next();});
  router.get('/meta',async(req,res)=>res.json({localities:await people.localities(req.readScope),offices:await officeCatalog(pool),organization:await organizationMeta(pool,req.readScope,scopeFor(req.user,'personas.historial')),capabilities:capabilities(req.user),mode:'authenticated'}));
  router.use('/organization',organizationRouter(pool));personOrganizationRoutes(router,pool);

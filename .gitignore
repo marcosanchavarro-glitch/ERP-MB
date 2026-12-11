@@ -10,3 +10,7 @@ data/
 .local/
 backups/
 *.dump
+*.halobak
+*.halobak.json
+*.halobak.partial
+*.backup-key

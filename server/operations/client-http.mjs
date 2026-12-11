@@ -1,0 +1,8 @@
+import {Router,json} from 'express';
+import {rateLimit} from 'express-rate-limit';
+import {log} from '../core/logger.mjs';
+export function clientDiagnosticsRouter(metrics){const router=Router();router.use(json({limit:'2kb',strict:true}),rateLimit({windowMs:60000,limit:10,standardHeaders:true,legacyHeaders:false}));router.post('/',(req,res)=>{
+ const input=req.body,valid=input&&typeof input==='object'&&!Array.isArray(input)&&Object.keys(input).every(k=>['kind','phase','asset','status','relatedRequestId','documentProtocol'].includes(k))&&['startup','runtime','network','resource'].includes(input.kind)&&['startup','runtime'].includes(input.phase)&&['app','configuration','style','map','api','unknown'].includes(input.asset)&&(input.documentProtocol===undefined||['h2','h3','http/1.1','unknown'].includes(input.documentProtocol))&&(input.status===0||Number.isInteger(input.status)&&input.status>=100&&input.status<=599)&&(input.relatedRequestId===undefined||typeof input.relatedRequestId==='string'&&/^[a-f0-9-]{36}$/.test(input.relatedRequestId));
+ if(!valid)return res.status(400).json({message:'Diagnóstico no válido.',requestId:req.requestId});
+ log('warn','client_reported_error',{requestId:req.requestId,relatedRequestId:input.relatedRequestId,category:'client_'+input.kind,phase:input.phase,asset:input.asset,status:input.status,documentProtocol:input.documentProtocol||'unknown'});metrics.incident('client_'+input.kind,req.requestId);metrics.alerts.evaluate('CLIENT_ERRORS',metrics.snapshot({}).incidents.filter(i=>i.category.startsWith('client_')&&Date.now()-Date.parse(i.time)<300000).length>=5);res.status(204).end();
+ });return router;}

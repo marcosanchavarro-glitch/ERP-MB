@@ -27,7 +27,7 @@ export function mountOffice(root,kind,options={}){
  dispose=()=>{active=false;serial++;state.scroll=window.scrollY;controls.abort();};
  const select=(name,label,options,empty='Todos')=>`<label>${e(label)}<select name="${name}" aria-label="${e(label)}">${empty!==null?`<option value="">${e(empty)}</option>`:''}${Object.entries(options).map(([v,label])=>`<option value="${e(v)}" ${String(state[name])===v?'selected':''}>${e(label)}</option>`).join('')}</select></label>`;
  function shell(){const cell=state.tab==='cells'&&!birthday;
-  root.innerHTML=`${pageTitle('OFICINA MANANTIAL',birthday?'Cumpleaños':'Calidad de datos',birthday?'Consultá próximos cumpleaños y abrí la Ficha 360°.':'Detectá información pendiente y revisá coincidencias. No se modifican datos automáticamente.')}
+  root.innerHTML=`${pageTitle('OFICINA MANANTIAL',birthday?'Cumpleaños':'Calidad de datos',birthday?'Consultá próximos cumpleaños y abrí la Ficha 360°.':'Detectá información pendiente y revisá coincidencias. No se modifican datos automáticamente.',birthday?'birthdays':cell?'qualityCells':'quality')}
   ${birthday?'':`<nav class="insight-tabs" aria-label="Calidad">${available.people?`<button class="button secondary" data-tab="people" aria-pressed="${!cell}">Personas</button>`:''}${available.cells?`<button class="button secondary" data-tab="cells" aria-pressed="${cell}">Células</button>`:''}</nav>`}
   <form class="insight-filters" aria-label="Filtros de consulta"><label>Buscar ${cell?'célula':'persona'}<input name="q" type="search" maxlength="150" value="${e(state.q)}"></label>
   ${birthday?select('view','Período',birthdayViews,null):''}

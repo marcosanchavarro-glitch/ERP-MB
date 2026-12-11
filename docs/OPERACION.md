@@ -73,7 +73,10 @@ El reset **borra todos los datos de la base `erp` local**, incluida la auditorí
 | API_LIMIT | 300 solicitudes por minuto e IP |
 | DB_SSL / DB_CA_FILE | TLS PostgreSQL con verificación de certificado y CA opcional |
 | TEST_DATABASE_URL | Conexión administrativa para crear bases efímeras aisladas |
-| BACKUP_DATABASE_URL / PG_DUMP_BIN | Rol de backup y ejecutable pg_dump opcionales |
+| BACKUP_CONFIG_FILE | Configuración privada del respaldo cifrado; no incluir en Git |
+| BACKUP_DATABASE_URL / PG_DUMP_BIN | Conexión explícita de respaldo y cliente oficial; alternativa a configuración privada |
+| BACKUP_KEY_FILE / BACKUP_ENV / BACKUP_APP_COMMIT | Clave separada, entorno y commit de origen obligatorios |
+| RESTORE_CONFIG_FILE | Configuración privada del ensayo; solo administrador PostgreSQL de loopback |
 
 La configuración falla antes de arrancar si faltan datos críticos. Para generar un secreto, utilizar 48 bytes de `crypto.randomBytes` y convertirlos a hexadecimal/base64, guardándolo directamente en el gestor de secretos, no en logs. Rotar `SESSION_SECRET` invalida las cookies anteriores y exige volver a entrar.
 
@@ -93,19 +96,13 @@ Logs JSON con info/warn/error/security y request ID. Solo se registran método, 
 
 ## Backup y restauración
 
-Propuesta inicial para producción, pendiente de ajuste al RPO/RTO de la organización:
+Procedimiento vigente: [Protección de datos · Etapa 02.1](PROTECCION-DATOS-ETAPA-02.1.md). El 04/12/2026 se ejecutó un respaldo cifrado de Neon y su restauración aislada: datos, 21 migraciones, relaciones, auditoría, autenticación y permisos comprobados. Los informes históricos conservan el estado anterior a ese ensayo.
 
-1. PostgreSQL administrado con backups automáticos diarios y PITR/WAL continuo. Objetivo inicial RPO ≤15 minutos y RTO ≤4 horas, sujeto a pruebas con el proveedor.
-2. Retener 30 backups diarios y 12 mensuales; copia cifrada en una cuenta/ubicación independiente, acceso mínimo y protección contra borrado accidental. Mantener claves de cifrado y procedimiento de recuperación separados de la aplicación.
-3. Alertar ante backup fallido o ausencia del último backup. Comprobar integridad del archivo y manifiesto; no considerar suficiente que el archivo exista.
-4. Cada mes, restaurar un backup elegido en una instancia aislada con acceso restringido. Verificar versión de migraciones, conteos, restricciones, muestras de UUID, eventos/auditoría y pruebas funcionales. Registrar tiempos, resultado y fecha; eliminar la instancia de ensayo según política de retención.
-5. Antes de cada migración de producción, backup y restauración de ensayo. Para volver atrás, desplegar la versión compatible sobre una restauración verificada; no editar tablas manualmente.
+`npm run db:backup` requiere configuración privada explícita (`BACKUP_CONFIG_FILE`) o las variables de respaldo indicadas arriba. Usa los clientes oficiales, snapshot de solo lectura, dump custom y cifrado AES-256-GCM; las credenciales no se pasan en argumentos ni se registran. Las claves se mantienen fuera del repositorio y de `backups/`. Un archivo parcial o un checksum válido sin autenticación/restauración no bastan.
 
-`npm run db:backup` utiliza `pg_dump --format=custom --no-owner --no-acl` y excluye datos de sesiones; pasa credenciales por entorno, no por argumentos ni logs. Requiere los **clientes oficiales PostgreSQL** (no incluidos en el paquete portable de desarrollo). Guarda en `backups/`, ignorado por Git; el archivo todavía debe cifrarse y copiarse fuera del host. Usar una versión de pg_dump compatible con el servidor.
+`node scripts/restore-check.mjs`, con `RESTORE_CONFIG_FILE`, verifica el contenedor y crea exclusivamente una base nueva en loopback; rechaza destinos remotos y bases existentes, aplica privilegios restringidos y elimina el ensayo. No restaurar sobre la base publicada. El dump excluye sesiones; después de una recuperación física/PITR también deben revocarse antes de abrir tráfico.
 
-Restaurar con `pg_restore --no-owner --no-acl --exit-on-error --dbname NOMBRE_BASE_AISLADA archivo.dump`, proporcionando host, puerto, usuario y contraseña mediante entorno/gestor de secretos o PGPASSFILE protegido. Nunca apuntar el ensayo a producción. Después aplicar los grants del rol web y verificar auditoría y restricciones. No reutilizar sesiones restauradas: el dump lógico las excluye; después de una restauración física/PITR revocarlas antes de abrir tráfico.
-
-**No se ejecutó un ensayo pg_dump/pg_restore en este equipo:** el paquete portable no trae esos clientes y esta fase exige preparar/documentar la estrategia, sin contratar proveedor. Las migraciones desde cero y la conversión transaccional sí se probaron con PostgreSQL real. La restauración operativa queda como condición previa al despliegue.
+Retención preparada: siete copias diarias y cuatro semanales; las manuales/predeploy se conservan aparte. Automatización, vigilancia y almacenamiento independiente siguen pendientes de activación/elección autorizada. RPO de 24 horas y RTO de 2 horas son objetivos, no garantías. Antes de cada despliegue: copia predeploy nueva, restauración comprobada, migraciones revisadas y versión compatible para rollback. No utilizar restauración completa como primera respuesta a un error de aplicación.
 
 ## Pruebas y actualización
 
@@ -137,3 +134,25 @@ Con la aplicación detenida, ejecutar `npm run db:migrate`, `npm run db:grant-lo
 Detener la aplicación, ejecutar `npm run db:migrate` y `npm run db:grant-local`, y reiniciar. La migración 008 agrega permisos explícitos, perfiles y una vista de auditoría limitada a cuentas. Si existe exactamente una cuenta activa con el rol global Oficina administrativa, recibe Administrador General, conservando sus credenciales y rol anterior. Para instalaciones ambiguas, usar el CLI autorizado `admin:create`; no se promueven todas las cuentas de Oficina.
 
 Administración → Usuarios permite gestionar cuentas, permisos, vinculación, suspensión, contraseñas y sesiones. Las operaciones sensibles requieren la contraseña actual del operador. Ficha 360° ofrece Crear/habilitar usuario o Ver cuenta. Los CLI siguen disponibles. Consultar [Administración de usuarios](ADMINISTRACION-USUARIOS.md) para alcances, privilegios y límites.
+
+## Monitoreo y diagnóstico · Etapa 02.3
+
+Ver [procedimiento, evidencia y pendientes](PROTECCION-DATOS-ETAPA-02.3.md). Liveness no consulta la base; readiness verifica conexión y migraciones con caché. El rol web necesita SELECT sobre `schema_migrations`, sin permisos para modificarla. Estado del sistema requiere la capacidad técnica explícita incorporada por 023.
+
+El operador ejecuta `scripts/check-operations.mjs` con `OPERATIONS_OPERATOR_CONFIG_FILE` privado. Solo su proyección saneada puede ser leída por el proceso web mediante `OPERATIONS_STATUS_FILE`. No configurar allí el archivo de claves, el dump ni las credenciales del operador. La opción `--probe` hace cuatro lecturas puntuales; no programa sondeos ni envía notificaciones. `run-monitored-backup.mjs` prepara registro seguro de éxito/fallo reutilizando el respaldo diario existente.
+
+No se activaron tareas ni canales externos. Una instancia caída no puede avisar por sí sola; la supervisión independiente y el transporte autorizado de evidencia a Render siguen pendientes. No usar los endpoints como keepalive sin evaluar cuotas. Los informes 02.1/02.2 conservan su estado histórico; 022 y 023 siguen sin publicar.
+
+
+## Ajustes locales de Recepción y asistencia semanal — 11/12/2026
+
+- Inicio usa un botón de icono «Actualizar Inicio», con nombre accesible y bloqueo durante la consulta.
+- Recepción conserva sus registros en `newcomers`; «Mis registros de Recepción» muestra únicamente las visitas registradas por esa cuenta, con búsqueda y paginación. Oficina → Nuevos conserva la consulta administrativa completa según los accesos existentes.
+- «Anotado por» es una atribución editable opcional, inicialmente completada con el usuario actual. La cuenta real y el actor de auditoría permanecen separados y no se sustituyen por ese texto. No requiere una nueva tabla.
+- La migración local `024_weekly_attendance.sql` registra el permiso explícito `lider.asistencia`; no lo asigna a cuentas comunes. No se modificaron cuentas ni contraseñas publicadas.
+- Para un acceso exclusivo de líder: vincular su Persona, comprobar el liderazgo vigente en Células y activar Administración → Usuarios → Mi Célula → «Solo formulario de asistencia semanal». No combinarlo con perfiles generales u otras herramientas si la cuenta debe ser exclusiva. La interfaz desmarca el portal completo al elegir esta modalidad; no elimina otros accesos asignados deliberadamente.
+- Entrada: `/#/asistencia-semanal`, con inicio de sesión individual. Las cuentas que solo tienen esta herramienta ingresan directamente al formulario, sin navegación general. No es un enlace público ni requiere instalar una extensión.
+- El backend limita este acceso a las células con liderazgo activo y a la semana institucional actual. No habilita integrantes, fichas, historial, Matriz ni las APIs generales de asistencia. Mantiene las reglas existentes de horarios, reuniones cerradas, concurrencia y auditoría. Los Nuevos derivados se registran con el circuito de asistencia existente.
+- La migración 024 fue aplicada a PostgreSQL local, tras verificar que el destino era exclusivamente loopback, y comprobada en bases aisladas de prueba. Estos ajustes no se publicaron; antes de publicarlos hay que aplicar el procedimiento de respaldo y despliegue controlado, junto con las migraciones locales anteriores pendientes en el entorno publicado.
+
+Validación local de este ajuste: suite general de 281 pruebas aprobadas, sin fallos; cinco recorridos de navegador aprobados (Inicio, Nuevos, portal existente, administración y circuito nuevo), incluidos bloqueo de doble envío, persistencia, autorización, guardado administrativo, escritorio, móvil y apariencia. Evidencias sintéticas en `test-results/reception-adjusted-*.png` y `test-results/weekly-attendance-*.png`, excluidas de Git. Sin commit, push ni despliegue.

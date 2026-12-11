@@ -1,3 +1,4 @@
+import {peopleOptions} from '../people/options.mjs';
 import {transaction} from '../db/pool.mjs';
 import {DomainError} from '../core/errors.mjs';
 import {appendAudit} from '../audit/repository.mjs';
@@ -9,12 +10,12 @@ import * as r from './repository.mjs';
 export async function candidates(pool,id,query,{user}){
  cellAccess(user,'celulas.ver',id);cellAccess(user,'celulas.gestionar_integrantes',id);
  const read=requirePermission(user,'personas.ver'),cell=await r.get(pool,id);active(cell);
- const page=await listPeople(pool,{q:query.q,page:query.page,pageSize:20},read);
+ const page=query.selector==='1'?await peopleOptions(pool,read,{q:query.q||'',...(query.page?{page:query.page}:{})}):await listPeople(pool,{q:query.q,page:query.page,pageSize:20},read);
  const info=await r.availability(pool,page.items.map(p=>p.id)),visible=scopeFor(user,'celulas.ver'),targetTransfer=cellCapabilities(user,id).transferir;
  return {...page,canCreate:scopeFor(user,'personas.crear').all,items:page.items.map(p=>{
   const current=info.find(x=>x.id===p.id),state=!current.cellId?'AVAILABLE':current.cellId===id?'HERE':'OTHER';
   const canSee=current.cellId&&(visible.all||visible.ids.includes(current.cellId));
-  return {...p,sex:current.sex,state,warning:sexCellWarning(current.sex,cell.gender),current:canSee?{cellId:current.cellId,displayCode:current.displayCode,version:current.cellVersion,membershipId:current.membershipId,role:current.role}:null,canTransfer:state==='OTHER'&&Boolean(canSee)&&targetTransfer&&cellCapabilities(user,current.cellId).transferir};
+  return {...(query.selector==='1'?{id:p.id,names:p.names,lastNames:p.lastNames}:p),...(query.selector==='1'?{}:{sex:current.sex}),state,warning:sexCellWarning(current.sex,cell.gender),current:canSee?{cellId:current.cellId,displayCode:current.displayCode,version:current.cellVersion,membershipId:current.membershipId,role:current.role}:null,canTransfer:state==='OTHER'&&Boolean(canSee)&&targetTransfer&&cellCapabilities(user,current.cellId).transferir};
  })};
 }
 // Fixed MEMBER role keeps the common workflow short. Promotions use the existing operation.

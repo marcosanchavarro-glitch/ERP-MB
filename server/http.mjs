@@ -1,4 +1,10 @@
 import {territoryRouter} from './territory/http.mjs';
+import {exportsRouter} from './exports/http.mjs';
+import {createOperations} from './operations/service.mjs';
+import {operationsRouter} from './operations/http.mjs';
+import {clientDiagnosticsRouter} from './operations/client-http.mjs';
+import {requestContext,routeName} from './operations/context.mjs';
+import {errorInfo} from './operations/errors.mjs';
 import {locationsRouter} from './territory/locations.mjs';
 import {createGeocoder} from './territory/geocoding.mjs';
 import {tileProvider} from './territory/provider.mjs';
@@ -36,17 +42,18 @@ import {leaderRouter} from './leader/http.mjs';
 const root=resolve(import.meta.dirname,'..');
 export async function createAppServer(people,{pool,config}) {
  const publicIdentity=config.branding||branding({}),mapProvider=tileProvider(config.territoryEnv||process.env);
+ const operations=await createOperations(pool,config);
  const escapeHtml=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const app=express();app.disable('x-powered-by');
  if(config.trustProxy)app.set('trust proxy',config.trustProxy);
  app.use((req,res,next)=>{
   req.requestId=randomUUID();req.cspNonce=randomBytes(18).toString('base64');res.setHeader('X-Request-Id',req.requestId);res.setHeader('Cache-Control','no-store');
-  const start=Date.now();res.on('finish',()=>log('info','request',{requestId:req.requestId,method:req.method,route:req.route?.path || 'static-or-unmatched',status:res.statusCode,durationMs:Date.now()-start}));
-  next();
+  const start=Date.now();let recorded=false;const finish=aborted=>{if(recorded)return;recorded=true;const details={requestId:req.requestId,method:req.method,route:routeName(req),status:aborted?499:res.statusCode,durationMs:Date.now()-start,category:req.errorCategory||(aborted?'client_disconnect':res.statusCode>=400?'http_error':'success')};log('info','request',details);operations.metrics.request(details);};res.on('finish',()=>finish(false));res.on('close',()=>{if(!res.writableFinished)finish(true);});
+  requestContext.run({requestId:req.requestId},next);
  });
  app.use(helmet({contentSecurityPolicy:{directives:{defaultSrc:["'self'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'",'https://fonts.googleapis.com'],fontSrc:["'self'",'https://fonts.gstatic.com'],imgSrc:["'self'",'data:','blob:',mapProvider.origin,...(mapProvider.geoapify.configured?['https://maps.geoapify.com']:[])],connectSrc:["'self'",mapProvider.origin,...(mapProvider.geoapify.configured?['https://maps.geoapify.com']:[])],workerSrc:["'self'"],frameAncestors:["'none'"],baseUri:["'none'"],formAction:["'self'"],upgradeInsecureRequests:config.production?[]:null}},referrerPolicy:{policy:'no-referrer'},strictTransportSecurity:config.production?{maxAge:31536000,includeSubDomains:true}:false}));
  app.get('/health/live',(req,res)=>res.json({status:'ok'}));
- app.get('/health/ready',async(req,res)=>{try{await pool.query('SELECT 1');res.json({status:'ok'});}catch{res.status(503).json({status:'unavailable'});}});
+ app.get('/health/ready',async(req,res)=>{const health=await operations.health.check();res.status(health.status==='ok'?200:503).json({status:health.status==='ok'?'ok':'unavailable'});});
  app.use((req,res,next)=>{
   if(req.headers.host!==new URL(config.origin).host)return next(new DomainError(403,'Host no permitido.'));
   if(config.production&&!req.secure)return next(new DomainError(400,'Se requiere una conexión HTTPS.'));
@@ -58,17 +65,21 @@ export async function createAppServer(people,{pool,config}) {
  });
  app.get('/api/installation',(req,res)=>res.json(publicIdentity));
  app.use('/api',rateLimit({windowMs:60000,limit:config.apiLimit,standardHeaders:'draft-8',legacyHeaders:false,handler:(req,res,next)=>next(new DomainError(429,'Demasiadas solicitudes. Intentá nuevamente en un momento.'))}));
+ app.use('/api/diagnostics/client',clientDiagnosticsRouter(operations.metrics));
  app.use('/api/cells/:id/close',express.json({limit:'1mb',strict:true}));
  app.use('/api/meetings/:id/actions',express.json({limit:'4mb',strict:true}));
  app.use('/api/leader/cells/:cellId/meetings/:id/actions',express.json({limit:'4mb',strict:true}));
+ app.use('/api/weekly-attendance/cells/:cellId/meetings/:id/actions',express.json({limit:'4mb',strict:true}));
  app.use('/api/imports',express.json({limit:'12mb',strict:true}));
  app.use('/api',express.json({limit:'32kb',strict:true}));
  const sessionStore=await installIdentity(app,pool,config);
+ app.use('/api/admin/system',operationsRouter(operations));
  const homeService=createHomeService(pool,{timezone:config.timezone});
  app.get('/api/home',async(req,res)=>res.json(await homeService(req.query,req.user,{requestId:req.requestId})));
  app.use('/api/territory',territoryRouter(pool,{provider:mapProvider}));
  app.use('/api/locations',locationsRouter(pool,{provider:mapProvider,geocoder:createGeocoder(pool,config.geocoding)}));
  app.use('/api/imports',importRouter(pool,{secret:config.sessionSecret}));
+ app.use('/api/exports',exportsRouter(pool,{secret:config.sessionSecret,timezone:config.timezone,organizationName:publicIdentity.organizationName}));
  app.use('/api/appointments',appointmentsRouter(pool,{timezone:config.timezone}));
  app.use('/api/office-work',officeWorkRouter(pool,{timezone:config.timezone}));
  app.use('/api/office',officeRouter(createOfficeService(pool,{timezone:config.timezone})));
@@ -81,6 +92,7 @@ export async function createAppServer(people,{pool,config}) {
  app.use('/api/cells',cellsRouter(createCellsService(pool),pool));
  app.use('/api/meetings',meetingsRouter(createMeetingsService(pool)));
  app.use('/api/leader',leaderRouter(createLeaderService(pool)));
+ app.use('/api/weekly-attendance',leaderRouter(createLeaderService(pool),{weekly:true}));
  app.use('/api',(req,res,next)=>next(new DomainError(404,'No encontramos esta operación.')));
  app.get('/',async(req,res)=>{let html=await readFile(resolve(root,'index.html'),'utf8');if(mapProvider.geoapify.configured)res.setHeader('Referrer-Policy','origin');res.type('html').send(html.replace('{{APP_TITLE}}',()=>escapeHtml(publicIdentity.productName)).replace('{{APP_DESCRIPTION}}',()=>escapeHtml(publicIdentity.productName+' · '+publicIdentity.organizationName)));});
  app.get('/vendor/maplibre/:file',(req,res,next)=>{if(!['maplibre-gl.mjs','maplibre-gl-shared.mjs','maplibre-gl-worker.mjs','maplibre-gl.css'].includes(req.params.file))return next(new DomainError(404,'No encontramos este recurso.'));res.sendFile(resolve(root,'node_modules/maplibre-gl/dist',req.params.file));});
@@ -89,12 +101,11 @@ export async function createAppServer(people,{pool,config}) {
  app.use((req,res,next)=>next(new DomainError(404,'No encontramos esta página.')));
  app.use((error,req,res,next)=>{
   const known=error instanceof DomainError;
-  const malformedEncoding=Boolean(req.headers['content-encoding'])&&['Z_DATA_ERROR','Z_BUF_ERROR'].includes(error.code);
-  const status=known?error.status:error.type==='entity.too.large'?413:error.type==='entity.parse.failed'||error instanceof URIError||malformedEncoding?400:500;
-  log(status>=500?'error':status===401||status===403?'security':'warn','request_error',{requestId:req.requestId,status,code:known?error.details.code || 'DOMAIN_ERROR':error.code || error.type || 'INTERNAL'});
-  if(res.headersSent)return next(error);
-  res.status(status).json({message:known?error.message:status===400?'No pudimos leer la solicitud.':status===413?'El formulario es demasiado extenso.':'No pudimos completar la operación. Intentá nuevamente.',...(known?error.details:{}),requestId:req.requestId});
+  const info=errorInfo(error),status=info.status;req.errorCategory=info.category;
+  log(status>=500?'error':status===401||status===403?'security':'warn','request_error',{requestId:req.requestId,method:req.method,route:routeName(req),status,category:info.category,code:info.code});
+  if(res.headersSent){res.destroy();return;}
+  res.status(status).json({message:known?error.message:status===400?'No pudimos leer la solicitud.':status===413?'El formulario es demasiado extenso.':status===503?'El servicio está temporalmente no disponible. Intentá nuevamente en un momento.':'No pudimos completar la operación. Intentá nuevamente.',...(known?error.details:{}),requestId:req.requestId});
  });
  const server=http.createServer({requestTimeout:30000,headersTimeout:15000},app);
- server.on('close',()=>sessionStore.close());return server;
+ server.operations=operations;server.on('close',()=>{sessionStore.close();operations.close();});return server;
 }

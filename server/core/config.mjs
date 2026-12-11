@@ -16,5 +16,6 @@ export function readConfig(env=process.env) {
  return {mode,production,timezone:validTimezone(env.APP_TIMEZONE||defaultTimezone),branding:branding(env),databaseUrl:env.DATABASE_URL,sessionSecret:env.SESSION_SECRET,origin:origin.origin,
   port:number('PORT',5173,0,65535),host:env.HOST || (env.RENDER==='true'?'0.0.0.0':'127.0.0.1'),trustProxy:env.TRUST_PROXY || false,
   sessionTtl:number('SESSION_TTL_MS',8*60*60*1000),loginLimit:number('LOGIN_LIMIT',20),loginWindow:number('LOGIN_WINDOW_MS',15*60*1000),apiLimit:number('API_LIMIT',300),
-  dbSsl:env.DB_SSL==='true',dbCa:env.DB_CA_FILE || null};
+  dbSsl:env.DB_SSL==='true',dbCa:env.DB_CA_FILE || null,
+  healthCacheMs:number('HEALTH_CACHE_MS',15000,0,60000),operationsStatusFile:env.OPERATIONS_STATUS_FILE||null,operationsMemoryMb:number('OPERATIONS_MEMORY_MB',400,64,32768),appRevision:env.RENDER_GIT_COMMIT||env.APP_REVISION||null};
 }
