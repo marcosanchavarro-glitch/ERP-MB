@@ -2,6 +2,8 @@ import {loadPersonDepartmentActivities} from '../departments/controller.js';
 import {loadPersonOrganization,canLeaveOrganization} from './organization.js';
 import {loadPersonOffice,canLeaveOffice} from './ecclesiastical.js';
 import {loadPersonRecommendations} from '../territory/recommendation-panel.js';
+import {HaloDataGrid} from '../ui/data-grid/grid.js';
+import {peopleGridConfig} from './grid.js';
 import {sessionState} from '../auth/session.js';
 import {skeleton,holdLayout} from '../ui/skeleton.js';
 import {loadPersonContacts} from '../office-work/contacts.js';
@@ -14,7 +16,7 @@ import {loadPersonCells} from '../cells/person-panel.js';
 import {escape as e,pageTitle} from '../components.js';
 import {icon} from '../icons.js';
 import {request} from './api.js';
-import {basePath,loading,errorView,listRows,profileView,profileBody,historyView,formView,formData,personLink} from './views.js';
+import {basePath,loading,errorView,profileView,profileBody,historyView,formView,formData,personLink} from './views.js';
 import {blankPerson,validatePerson,personStates,sexes,fields,fullName} from '../domain/person.js';
 let listOwner;
 const listState={q:'',status:'',sex:'',office:'',organizationUnit:'',responsibility:'',participation:'',locality:'',completeness:'',sort:'name',direction:'asc',page:1,pageSize:20,scroll:0};
@@ -31,25 +33,26 @@ export function peopleRoute(path) {
 const demoNotice='<div class="demo-notice">Entorno de demostración · Usá exclusivamente datos ficticios.</div>';
 export function mountPeople(root,route) {
  unmountPeople();if(listOwner!==sessionState.user?.id){Object.assign(listState,{q:'',status:'',sex:'',office:'',organizationUnit:'',responsibility:'',participation:'',locality:'',completeness:'',sort:'name',direction:'asc',page:1,pageSize:20,scroll:0});listOwner=sessionState.user?.id;}
- let active=true,sequence=0,searchTimer,person,tab='summary';
+ let active=true,sequence=0,searchTimer,person,grid,rowsAbort,tab='summary';
  const listeners=new AbortController();
- dispose=()=>{active=false;sequence++;clearTimeout(searchTimer);listeners.abort();if(route.kind==='list')listState.scroll=window.scrollY;};
+ dispose=()=>{active=false;sequence++;clearTimeout(searchTimer);listeners.abort();rowsAbort?.abort();grid?.destroy();if(route.kind==='list')listState.scroll=window.scrollY;};
  const on=(event,handler)=>root.addEventListener(event,handler,{signal:listeners.signal});
  function renderError(error,retry){if(!active)return;root.innerHTML=errorView(error.message);root.querySelector('button').onclick=retry;}
  async function refreshRows() {
-  const current=++sequence;
+  const current=++sequence;rowsAbort?.abort();rowsAbort=new AbortController();
   const target=root.querySelector('#people-results');if(!target)return;
-  const release=holdLayout(target);target.setAttribute('aria-busy','true');target.innerHTML=skeleton('table',{headers:['Persona','Contacto','Localidad','Estado','Ficha']});
-  try {const data=await request(`?${new URLSearchParams(Object.entries(listState).filter(([key])=>key!=='scroll'))}`);if(!active||current!==sequence||!target.isConnected)return;listState.page=data.page;target.innerHTML=listRows(data);root.querySelector('#results-announcement').textContent=`${data.total} personas encontradas. Página ${data.page} de ${data.pages}.`;}
-  catch(error){if(active&&current===sequence)target.innerHTML=errorView(error.message);}
+  const release=holdLayout(target);target.setAttribute('aria-busy','true');grid?.setLoading();const filterCount=root.querySelector('[data-grid-filter-count]');if(filterCount){const n=['status','sex','office','organizationUnit','responsibility','participation','locality','completeness'].filter(k=>listState[k]).length;filterCount.textContent=n?'· '+n:'';}
+  try {const data=await request(`?${new URLSearchParams(Object.entries(listState).filter(([key])=>key!=='scroll'))}`,{signal:rowsAbort.signal});if(!active||current!==sequence||!target.isConnected)return;listState.page=data.page;grid.setData(data,{key:listState.sort,direction:listState.direction});}
+  catch(error){if(active&&current===sequence&&error.name!=='AbortError')grid?.setError(error.message);}
   finally{if(active&&current===sequence)target.setAttribute('aria-busy','false');release();}
  }
  async function loadList() {
-  root.innerHTML=loading;
+  grid?.destroy();grid=null;rowsAbort?.abort();root.innerHTML=loading;
   try {
-   const meta=await request('/meta');if(!active)return;
+   const meta=await request('/meta',{signal:listeners.signal});if(!active)return;
    const select=(key,label,options)=>`<label class="filter-control">${label}<select name="${key}" aria-label="${label}"><option value="">Todos</option>${Object.entries(options).map(([value,text])=>`<option value="${e(value)}" ${listState[key]===value?'selected':''}>${e(text)}</option>`).join('')}</select></label>`;
-   root.innerHTML=`${demoNotice}<div class="people-page-heading">${pageTitle('OFICINA · BASE CENTRAL','Personas / Matriz','Una persona, una ficha. Toda la información en un mismo lugar.')} ${meta.capabilities.create?`<div class="people-heading-actions"><button class="button" data-people-action="quick-create">Alta rápida</button><a class="button secondary" href="#${basePath}/nueva">${icon('people')} Nueva persona</a></div>`:''}</div><section class="matrix" aria-label="Listado de personas"><div class="matrix-toolbar"><label class="people-search">${icon('search')}<span class="sr-only">Buscar personas</span><input name="q" type="search" maxlength="150" placeholder="Buscar por nombre, documento o celular" value="${e(listState.q)}"></label><label class="sort-control">Ordenar<select name="sort"><option value="name" ${listState.sort==='name'?'selected':''}>Apellido y nombre</option><option value="updatedAt" ${listState.sort==='updatedAt'?'selected':''}>Última modificación</option><option value="joinedDate" ${listState.sort==='joinedDate'?'selected':''}>Incorporación</option></select></label><button class="button secondary" data-people-action="direction" aria-label="Cambiar dirección del orden">${listState.direction==='asc'?'Ascendente':'Descendente'}</button></div><div class="matrix-filters">${select('status','Estado',personStates)}${select('sex','Sexo',sexes)}${select('locality','Localidad',Object.fromEntries(meta.localities.map(value=>[value,value])))}${select('office','Cargo eclesiástico',{...Object.fromEntries(meta.offices.map(o=>[o.id,o.name])),NONE:'Sin cargo registrado'})}${select('organizationUnit','Área',Object.fromEntries(meta.organization.units.map(u=>[u.id,u.name])))}${select('responsibility','Responsabilidad',Object.fromEntries(meta.organization.responsibilities.map(r=>[r.key,r.name])))}${select('participation','Participación',{current:'Vigente',...(meta.capabilities.history?{ended:'Finalizada',any:'Actual o anterior'}:{})})}${select('completeness','Ficha',{complete:'Completa',incomplete:'Por completar'})}<button class="clear-filters" data-people-action="clear">Limpiar filtros</button></div><span id="results-announcement" class="sr-only" role="status"></span><div id="people-results">${loading}</div></section><p class="matrix-help">Seleccioná un nombre para consultar su ficha sin perder tu lugar en la Matriz.</p>`;
+   root.innerHTML=`${demoNotice}<div class="people-page-heading">${pageTitle('OFICINA · BASE CENTRAL','Personas / Matriz','Una persona, una ficha. Toda la información en un mismo lugar.')} ${meta.capabilities.create?`<div class="people-heading-actions"><button class="button" data-people-action="quick-create">Alta rápida</button><a class="button secondary" href="#${basePath}/nueva">${icon('people')} Nueva persona</a></div>`:''}</div><section class="matrix halo-grid-shell" aria-label="Listado de personas"><div class="matrix-toolbar halo-grid-toolbar"><span class="halo-grid-view">${icon('people')}<strong>Matriz</strong></span><label class="people-search">${icon('search')}<span class="sr-only">Buscar personas</span><input name="q" type="search" maxlength="150" placeholder="Buscar por nombre, documento o celular" value="${e(listState.q)}"></label><label class="sort-control">Ordenar<select name="sort"><option value="name" ${listState.sort==='name'?'selected':''}>Apellido y nombre</option><option value="updatedAt" ${listState.sort==='updatedAt'?'selected':''}>Última modificación</option><option value="joinedDate" ${listState.sort==='joinedDate'?'selected':''}>Incorporación</option></select></label><button class="button secondary" data-people-action="direction" aria-label="Cambiar dirección del orden">${listState.direction==='asc'?'Ascendente':'Descendente'}</button><button class="clear-filters" data-people-action="clear">Limpiar filtros</button></div><details class="halo-grid-filters"><summary>${icon('filter')} Filtros <span data-grid-filter-count></span></summary><div class="matrix-filters">${select('status','Estado',personStates)}${select('sex','Sexo',sexes)}${select('locality','Localidad',Object.fromEntries(meta.localities.map(value=>[value,value])))}${select('office','Cargo eclesiástico',{...Object.fromEntries(meta.offices.map(o=>[o.id,o.name])),NONE:'Sin cargo registrado'})}${select('organizationUnit','Área',Object.fromEntries(meta.organization.units.map(u=>[u.id,u.name])))}${select('responsibility','Responsabilidad',Object.fromEntries(meta.organization.responsibilities.map(r=>[r.key,r.name])))}${select('participation','Participación',{current:'Vigente',...(meta.capabilities.history?{ended:'Finalizada',any:'Actual o anterior'}:{})})}${select('completeness','Ficha',{complete:'Completa',incomplete:'Por completar'})}</div></details><div id="people-results">${loading}</div></section><p class="matrix-help">Seleccioná un nombre para consultar su ficha sin perder tu lugar en la Matriz.</p>`;
+   grid=new HaloDataGrid(root.querySelector('#people-results'),{...peopleGridConfig(personLink),onPage:page=>{listState.page=page;refreshRows();},onSort:(key,direction)=>{listState.sort=key;listState.direction=direction;listState.page=1;root.querySelector('[name=sort]').value=key;root.querySelector('[data-people-action=direction]').textContent=direction==='asc'?'Ascendente':'Descendente';refreshRows();},onRetry:refreshRows,onClear:()=>root.querySelector('[data-people-action=clear]').click()});
    await refreshRows();if(active)window.scrollTo(0,listState.scroll);
   }catch(error){renderError(error,loadList);}
  }

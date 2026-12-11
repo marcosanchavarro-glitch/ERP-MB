@@ -2,6 +2,8 @@
 
 [Entrega autorizada del 11/12/2026: alcance, respaldo, migraciones y verificaciones](docs/ENTREGA-2026-12-11.md). Los estados de la revisión del 04/12 conservada abajo son históricos.
 
+[HALO Data Grid 2.0.1: prototipo de Personas, evaluación, pruebas y límites](docs/UX-UI-2.0.1-HALO-DATA-GRID.md).
+
 ## Estado de recuperación · 4 de diciembre de 2026
 
 La demo publicada está en [erp-mb-demo.onrender.com](https://erp-mb-demo.onrender.com/). Su commit es `b739fb5`; Render Free, despliegue manual. La revisión de esta etapa no autoriza commit, push ni despliegue.

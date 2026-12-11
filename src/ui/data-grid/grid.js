@@ -1,0 +1,63 @@
+import {escape as e} from '../../components.js';
+import {icon} from '../../icons.js';
+import {skeleton} from '../skeleton.js';
+import {renderProperty} from './properties.js';
+const rowId=(row,config)=>String(config.getRowId?config.getRowId(row):row.id);
+function columns(config){return config.columns.filter(c=>c.visible!==false);}
+function cell(column,row){return column.render?column.render(row):renderProperty(column.type||'text',column.value?column.value(row):row[column.key],column);}
+const actionLinks=(row,config)=>(config.actions?.(row)||[]).filter(a=>typeof a.href==='string'&&/^#\/[\w/?=&%.-]*$/.test(a.href));
+function table(data,config){
+ const cols=columns(config),actions=Boolean(config.actions),count=cols.length+Number(actions),start=(data.page-1)*(data.pageSize||config.pageSize||20),sort=config.sort||{};
+ return `<table class="people-table halo-grid-table" style="--halo-grid-width:${cols.reduce((n,c)=>n+(c.width||160),actions?52:0)}px" role="grid" aria-label="${e(config.label)}" aria-readonly="true" aria-rowcount="${data.total+1}" aria-colcount="${count}" aria-describedby="${e(config.id)}-grid-help"><caption class="sr-only">${e(config.label)}</caption><colgroup>${cols.map(c=>`<col style="width:${Math.max(80,Math.min(500,c.width||160))}px">`).join('')}${actions?'<col style="width:52px">':''}</colgroup><thead role="rowgroup"><tr role="row">${cols.map((c,i)=>`<th role="columnheader" scope="col" aria-colindex="${i+1}" ${c.primary?'class="halo-grid-primary"':''} ${c.sortKey?`aria-sort="${sort.key===c.sortKey?(sort.direction==='desc'?'descending':'ascending'):'none'}"`:''}>${c.sortKey?`<button type="button" data-grid-sort="${e(c.key)}" aria-label="Ordenar por ${e(c.label)}">${icon(c.icon||'text')}<span>${e(c.label)}</span><span class="halo-grid-sort" aria-hidden="true">${sort.key===c.sortKey?(sort.direction==='desc'?'↓':'↑'):'↕'}</span></button>`:`<span class="halo-grid-header">${icon(c.icon||'text')}${e(c.label)}</span>`}</th>`).join('')}${actions?'<th role="columnheader" scope="col"><span class="sr-only">Acciones</span></th>':''}</tr></thead><tbody role="rowgroup">${data.items.map((row,r)=>`<tr role="row" aria-rowindex="${start+r+2}" data-grid-record="${e(rowId(row,config))}">${cols.map((c,i)=>`<td role="gridcell" aria-colindex="${i+1}" data-grid-cell="${i}" data-label="${e(c.label)}" data-property="${e(c.type||'text')}" class="${c.primary?'halo-grid-primary':''} ${c.mobile===false?'halo-grid-secondary':''}" tabindex="${r===0&&i===0?'0':'-1'}">${cell(c,row)}</td>`).join('')}${actions?`<td role="gridcell" aria-colindex="${count}" data-grid-cell="${cols.length}" data-label="Acciones" class="halo-grid-actions" tabindex="-1">${actionLinks(row,config).length?`<details class="halo-grid-row-menu"><summary tabindex="-1" aria-label="Acciones de ${e(config.getLabel?.(row)||'este registro')}">${icon('more')}</summary><div>${actionLinks(row,config).map(a=>`<a href="${e(a.href)}">${e(a.label)}</a>`).join('')}</div></details>`:''}</td>`:''}</tr>`).join('')}</tbody></table>`;
+}
+function footer(data,config){const names=config.recordNames||{one:'registro',other:'registros'};return `<div class="people-pagination halo-grid-footer"><span>${data.total} ${e(data.total===1?names.one:names.other)} · Página ${data.page} de ${data.pages}</span><div><button type="button" class="button secondary" data-grid-page="${data.page-1}" ${data.page<=1?'disabled':''}>Anterior</button><button type="button" class="button secondary" data-grid-page="${data.page+1}" ${data.page>=data.pages?'disabled':''}>Siguiente</button></div></div>`;}
+export function renderGridPage(data,config){return data.total?`<div class="halo-grid-viewport">${table(data,config)}</div>${footer(data,config)}`:`<div class="halo-grid-empty"><h2>${e(config.emptyTitle||'No hay registros para mostrar')}</h2><p>Probá otra búsqueda o limpiá los filtros.</p><button type="button" class="button secondary" data-grid-clear>Limpiar filtros</button></div>`;}
+export class HaloDataGrid{
+ constructor(host,config){
+  if(!/^[a-z][a-z0-9-]*$/.test(config.id)||!config.columns.length)throw new TypeError('Configuración de tabla inválida.');
+  this.host=host;this.config=config;this.rows=[];this.abort=new AbortController();host.classList.add('halo-data-grid');
+  host.innerHTML=`<p id="${e(config.id)}-grid-help" class="sr-only">Usá las flechas para recorrer las celdas, Inicio y Fin para cambiar de columna y Enter para abrir un registro. Tab sale de las celdas.</p><div class="halo-grid-status" role="status"></div><div class="halo-grid-viewport" tabindex="-1"></div><div class="halo-grid-pagination"></div><div class="halo-grid-loader" hidden>${skeleton('cards',{rows:3})}</div>`;
+  this.viewport=host.querySelector('.halo-grid-viewport');this.status=host.querySelector('.halo-grid-status');this.pager=host.querySelector('.halo-grid-pagination');this.loader=host.querySelector('.halo-grid-loader');
+  const on=(target,type,handler,extra={})=>target.addEventListener(type,handler,{signal:this.abort.signal,...extra});
+  on(host,'click',event=>{
+   const sort=event.target.closest('[data-grid-sort]'),page=event.target.closest('[data-grid-page]');
+   if(sort){const c=columns(this.config).find(c=>c.key===sort.dataset.gridSort);if(c?.sortKey)this.config.onSort?.(c.sortKey,this.config.sort?.key===c.sortKey&&this.config.sort.direction==='asc'?'desc':'asc');}
+   if(page&&!page.disabled)this.config.onPage?.(Number(page.dataset.gridPage));
+   if(event.target.closest('[data-grid-retry]'))this.config.onRetry?.();if(event.target.closest('[data-grid-clear]'))this.config.onClear?.();
+   const menuLink=event.target.closest('.halo-grid-row-menu a');if(menuLink)this.closeMenus();
+  });
+  on(host,'focusin',event=>{const cell=event.target.closest('[data-grid-cell]');if(cell)this.activate(cell);else {const header=event.target.closest('[data-grid-sort]');if(header){for(const c of this.viewport.querySelectorAll('[data-grid-cell],[data-grid-sort]'))c.tabIndex=-1;header.tabIndex=0;}}});
+  on(host,'keydown',event=>this.keydown(event));
+  on(host,'toggle',event=>{if(event.target.matches('.halo-grid-row-menu')&&event.target.open){this.closeMenus(event.target);this.positionMenu(event.target);}},{capture:true});
+  on(this.viewport,'scroll',()=>this.closeMenus());on(window,'resize',()=>{this.closeMenus();this.headerTabs();});
+  on(host,'contextmenu',event=>{if(event.target.closest('a,input,textarea'))return;const row=event.target.closest('[data-grid-record]'),menu=row?.querySelector('details');if(menu){event.preventDefault();this.openMenu(menu,event.target.closest('[data-grid-cell]'));}});
+  on(document,'pointerdown',event=>{if(!host.contains(event.target)&&!document.querySelector('dialog[open]'))this.closeMenus();});
+ }
+ activate(cell){for(const c of this.viewport.querySelectorAll('[data-grid-cell][tabindex="0"],[data-grid-sort][tabindex="0"]'))c.tabIndex=-1;cell.tabIndex=0;}
+ closeMenus(except){for(const d of this.host.querySelectorAll('.halo-grid-row-menu[open]'))if(d!==except)d.open=false;}
+ positionMenu(menu){const box=menu.querySelector('div'),r=menu.querySelector('summary').getBoundingClientRect();box.style.left=Math.max(8,Math.min(r.right-box.offsetWidth,innerWidth-box.offsetWidth-8))+'px';box.style.top=Math.max(8,Math.min(r.bottom+4,innerHeight-box.offsetHeight-8))+'px';}
+ headerTabs(){const compact=matchMedia('(max-width:700px)').matches;for(const b of this.viewport.querySelectorAll('thead button')){b.tabIndex=!compact&&b===document.activeElement?0:-1;if(compact&&b===document.activeElement)this.viewport.querySelector('[data-grid-cell]')?.focus({preventScroll:true});}}
+ openMenu(menu,returnCell=menu.closest('[data-grid-cell]')){menu._gridReturn=returnCell;this.closeMenus(menu);menu.open=true;menu.querySelector('a')?.focus({preventScroll:true});}
+ keydown(event){
+  const open=this.host.querySelector('.halo-grid-row-menu[open]');if(event.key==='Escape'&&open){event.preventDefault();event.stopPropagation();open.open=false;(open._gridReturn?.isConnected?open._gridReturn:open.closest('[data-grid-cell]')).focus({preventScroll:true});return;}
+  const header=event.target.closest('[data-grid-sort]');if(header){if(event.key==='ArrowDown'){event.preventDefault();const index=columns(this.config).findIndex(c=>c.key===header.dataset.gridSort);this.viewport.querySelector(`tbody [data-grid-cell="${index}"]`)?.focus({preventScroll:true});}else if(['ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key))event.preventDefault();return;}
+  const cell=event.target.closest('[data-grid-cell]');if(!cell||event.target!==cell)return;
+  const rows=[...this.viewport.querySelectorAll('tbody tr')],row=cell.closest('tr'),r=rows.indexOf(row),visible=el=>el.getClientRects().length>0,cells=[...row.querySelectorAll('[data-grid-cell]')].filter(visible),c=cells.indexOf(cell);let target;
+  if(event.shiftKey&&event.key==='F10'){const menu=row.querySelector('details');if(menu){event.preventDefault();this.openMenu(menu,cell);}return;}
+  if(event.key==='Enter'){event.preventDefault();const menu=cell.querySelector('details');if(menu)this.openMenu(menu);else cell.querySelector('a,button')?.click();return;}
+  if(event.key==='ArrowLeft')target=cells[c-1];if(event.key==='ArrowRight')target=cells[c+1];
+  if(event.key==='ArrowUp'&&r===0)target=[...this.viewport.querySelectorAll('[data-grid-sort]')].find(b=>b.dataset.gridSort===columns(this.config)[Number(cell.dataset.gridCell)]?.key);
+  if(event.key==='ArrowUp'||event.key==='ArrowDown'){const next=rows[r+(event.key==='ArrowUp'?-1:1)];target=target||(next&&[...next.querySelectorAll('[data-grid-cell]')].find(t=>t.dataset.gridCell===cell.dataset.gridCell&&visible(t)));}
+  if(event.key==='Home'||event.key==='End'){const next=event.ctrlKey?rows[event.key==='Home'?0:rows.length-1]:row,items=[...next.querySelectorAll('[data-grid-cell]')].filter(visible);target=items[event.key==='Home'?0:items.length-1];}
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)){event.preventDefault();if(target){this.activate(target);target.focus({preventScroll:true});const a=target.getBoundingClientRect(),b=this.viewport.getBoundingClientRect();if(a.right>b.right)this.viewport.scrollLeft+=a.right-b.right;if(a.left<b.left)this.viewport.scrollLeft-=b.left-a.left;if(a.bottom>b.bottom)this.viewport.scrollTop+=a.bottom-b.bottom;if(a.top<b.top+40)this.viewport.scrollTop-=b.top+40-a.top;}}
+ }
+ setLoading(){const focused=document.activeElement?.closest('[data-grid-cell],[data-grid-page],[data-grid-sort]');this.host.setAttribute('aria-busy','true');this.viewport.inert=true;this.loader.hidden=false;this.status.className='halo-grid-status';this.status.textContent='Cargando registros…';this.focused=focused;this.focusRecord=this.focused?.closest('[data-grid-record]')?.dataset.gridRecord;for(const b of this.pager.querySelectorAll('button'))b.disabled=true;}
+ setData(data,sort){
+  this.rows=data.items;this.config.sort=sort||this.config.sort;const x=this.viewport.scrollLeft,y=this.viewport.scrollTop;this.viewport.innerHTML=data.total?table(data,this.config):renderGridPage(data,this.config);this.pager.innerHTML=data.total?footer(data,this.config):'';
+  for(const a of this.viewport.querySelectorAll('td > a,td .person-link'))a.tabIndex=-1;
+  this.headerTabs();this.host.setAttribute('aria-busy','false');this.viewport.inert=false;this.loader.hidden=true;this.status.className='halo-grid-status sr-only';this.status.textContent=`${data.total} registros. Página ${data.page} de ${data.pages}. ${data.items.length} en esta página.`;this.viewport.scrollLeft=x;this.viewport.scrollTop=y;
+  if(this.focused){let target;if(this.focused.dataset.gridSort)target=[...this.viewport.querySelectorAll('[data-grid-sort]')].find(b=>b.dataset.gridSort===this.focused.dataset.gridSort);else if(this.focused.dataset.gridPage)target=[...this.pager.querySelectorAll('button')].find(b=>b.textContent===this.focused.textContent&&!b.disabled);else target=[...this.viewport.querySelectorAll('[data-grid-record]')].find(r=>r.dataset.gridRecord===this.focusRecord)?.querySelector(`[data-grid-cell="${this.focused.dataset.gridCell}"]`);target??=this.viewport.querySelector('[data-grid-cell],button');target?.focus({preventScroll:true});this.focused=null;}
+ }
+ setError(message){this.rows=[];this.viewport.inert=false;this.viewport.innerHTML=`<div class="halo-grid-empty" role="alert"><h2>No pudimos cargar la información</h2><p>${e(message)}</p><button type="button" class="button secondary" data-grid-retry>Intentar nuevamente</button></div>`;this.pager.replaceChildren();this.loader.hidden=true;this.status.textContent='';this.host.setAttribute('aria-busy','false');}
+ destroy(){this.abort.abort();this.rows=[];this.host.replaceChildren();}
+}

@@ -1,6 +1,13 @@
 // Biblioteca SVG local: trazo uniforme, cuadrícula 24×24, identificadores estables.
 // Solo este archivo contiene geometría. La configuración almacena IDs, nunca SVG/HTML.
 const paths = {
+ phone:'M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .3 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.4 1.8.6 2.8.7a2 2 0 0 1 1.8 2.1Z',
+ calendar:'M8 2v4M16 2v4M3 10h18M3 4h18v18H3zM7 14h2M13 14h2M7 18h2',
+ tag:'M20 13 11 22 2 13V2h11l9 9zM7 7h.01',
+ text:'M4 6h16M4 12h16M4 18h10',
+ more:'M5 12h.01M12 12h.01M19 12h.01',
+ filter:'M4 4h16l-6 7v9l-4-2v-7Z',
+
  refresh:'M20 7v5h-5M20 12a8 8 0 1 0-2.3 5.7M20 12l-2-5',
  sun:'M12 3V1M12 23v-2M3 12H1M23 12h-2M4.2 4.2 2.8 2.8M21.2 21.2l-1.4-1.4M4.2 19.8l-1.4 1.4M21.2 2.8l-1.4 1.4M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
  moon:'M21 13a9 9 0 0 1-10-10 9 9 0 1 0 10 10Z',
@@ -8,6 +15,8 @@ const paths = {
 };
 
 const metadata = {
+ "phone":["Teléfono",["contacto","celular"]],"calendar":["Calendario",["fecha"]],"tag":["Etiqueta",["estado"]],"text":["Texto",["propiedad"]],"more":["Más opciones",["menú"]],"filter":["Filtros",["buscar"]],
+
  "refresh": ["Actualizar",["recargar","carga"]],
  "sun": ["Sol",["claro","tema","apariencia"]],
  "moon": ["Luna",["oscuro","tema","apariencia"]],

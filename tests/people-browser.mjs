@@ -34,7 +34,7 @@ try {
   await page.getByText(/Página 2 de 2/).first().waitFor();
   assert.ok(await page.locator('tbody tr').count()>=10);
   await page.getByRole('button',{name:'Anterior',exact:true}).click();
-  await page.getByLabel('Estado',{exact:true}).selectOption('INACTIVA');
+  await page.locator('.halo-grid-filters > summary').click();await page.getByLabel('Estado',{exact:true}).selectOption('INACTIVA');
   await page.getByText('2 personas · Página 1 de 1',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Limpiar filtros',exact:true}).click();
   await page.getByRole('searchbox',{name:'Buscar personas'}).fill('alba');

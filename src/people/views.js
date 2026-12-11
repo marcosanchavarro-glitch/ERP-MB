@@ -1,3 +1,5 @@
+import {renderGridPage} from '../ui/data-grid/grid.js';
+import {peopleGridConfig} from './grid.js';
 import {skeleton} from '../ui/skeleton.js';
 import {sessionState} from '../auth/session.js';
 import {escape as e} from '../components.js';
@@ -15,10 +17,8 @@ export function completenessView(person) {
  const info=person.completeness;
  return `<div class="completeness"><div><strong>Ficha ${info.percent}%</strong><span>${info.complete?'Información de referencia completa':'Información por completar'}</span></div><progress value="${info.percent}" max="100" aria-label="Completitud de la ficha">${info.percent}%</progress>${info.missing.length?`<p>Falta: ${info.missing.map(key=>e(fieldLabels[key])).join(', ')}.</p>`:'<p>Todos los datos de referencia están registrados.</p>'}<small>Orientación administrativa; los datos secundarios son opcionales.</small></div>`;
 }
-export function listRows(data) {
- if(!data.total) return `<div class="people-empty"><span class="placeholder-icon">${icon('people')}</span><h2>No hay personas para mostrar</h2><p>Probá otra búsqueda o registrá una persona nueva.</p><button class="button secondary" data-people-action="clear">Limpiar filtros</button></div>`;
- return `<table class="people-table"><caption class="sr-only">Matriz de personas</caption><thead><tr><th scope="col">Persona</th><th scope="col" class="cell-contact">Contacto</th><th scope="col" class="cell-locality">Localidad</th><th scope="col">Estado</th><th scope="col" class="cell-completeness">Ficha</th></tr></thead><tbody>${data.items.map(person=>`<tr><td><div class="person-cell">${avatar(person)}<div>${personLink(person)}<small>${person.document?e(person.document):'Sin documento'}<span class="mobile-person-extra">${person.phone?` · ${e(person.phone)}`:''}</span></small></div></div></td><td class="cell-contact">${e(person.phone || 'Sin celular')}</td><td class="cell-locality">${e(person.locality || 'Sin localidad')}</td><td>${statusLabel(person)}</td><td class="cell-completeness"><span class="table-completeness">${person.completeness.percent}%</span><small>${person.completeness.complete?'Completa':'Por completar'}</small></td></tr>`).join('')}</tbody></table><div class="people-pagination"><span>${data.total} ${data.total===1?'persona':'personas'} · Página ${data.page} de ${data.pages}</span><div><button class="button secondary" data-page="${data.page-1}" ${data.page===1?'disabled':''}>Anterior</button><button class="button secondary" data-page="${data.page+1}" ${data.page===data.pages?'disabled':''}>Siguiente</button></div></div>`;
-}
+export function listRows(data) {return renderGridPage(data,{...peopleGridConfig(personLink),sort:{key:'name',direction:'asc'}});}
+
 export const profileTabs=[['summary','Resumen'],['ecclesiastical','Cargo eclesiástico'],['personal','Datos personales'],['contact','Contacto'],['address','Domicilio'],['family','Familia'],['cell','Célula'],['recommendations','Buscar células cercanas'],['attendance','Asistencia'],['followup','Seguimiento'],['officeContacts','Contactos de Oficina'],['areas','Áreas y responsabilidades'],['departmentActivities','Actividades departamentales'],['training','Formación'],['history','Historial']];
 function valuesView(person,group) {
  return `<section class="profile-section"><h2>${group.label}</h2><dl class="person-data">${group.fields.map(field=>`<div class="${field.type==='textarea'?'wide':''}"><dt>${e(field.label)}</dt><dd>${e(person[field.key] ? field.type==='date'?dateLabel(person[field.key]):field.options?field.options[person[field.key]]:person[field.key] : 'Sin información')}</dd></div>`).join('')}</dl></section>`;
